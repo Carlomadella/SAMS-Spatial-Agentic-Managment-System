@@ -207,7 +207,7 @@ export function buildToolSpecs(
       },
       {
         name: "gh_read_pr",
-        description: "Leggi i dettagli di una pull request: titolo, descrizione, file modificati con conteggio delle righe.",
+        description: "Leggi una pull request: titolo, descrizione, file modificati con le righe cambiate (diff, fino a circa 12000 caratteri; i file rimasti fuori sono elencati) e i commenti dei membri del repository.",
         schema: {
           type: "object",
           properties: { pr_number: { type: "number", description: "Numero della PR" } },
