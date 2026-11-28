@@ -22,7 +22,10 @@ import {
   triggerWorkflow,
   listFiles,
   listFilesRecursive,
+  downloadTarball,
   listIssuesForAgent,
+  commentOnIssue,
+  readIssueForAgent,
   listPullRequests,
   pullRequestStatus,
   readFile,
@@ -50,6 +53,7 @@ import { throwIfCancelled } from "./taskRuns";
 import { noteToolStep } from "./checkpointLive";
 import { askPermission, currentMode, describeCall, groupLabel, groupOfTool, newRequestId, type Permissions } from "./permissions";
 import { checkFile } from "./fileChecks";
+import { filesFromTarball, searchFiles, TARBALL_MAX_BYTES, type RepoFile } from "./repoSearch";
 import { decideWorkflow } from "./workflowGuard";
 
 // --- tunable limits (named, so both loops stay in sync) ---------------------
@@ -130,6 +134,18 @@ export function buildToolSpecs(
         },
       },
       {
+        name: "gh_search_code",
+        description: `Cerca un testo in TUTTI i file del repository (branch del task, o '${s.baseBranch}' se il branch non c'è ancora), senza distinguere maiuscole: restituisce percorso, numero di riga e riga di ogni risultato. Usalo per trovare dove è definita o usata una funzione invece di leggere i file uno per uno.`,
+        schema: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Testo da cercare (almeno 2 caratteri), es. getRoomById" },
+            path: { type: "string", description: "Facoltativo: cerca solo sotto questa cartella, es. server/src/" },
+          },
+          required: ["query"],
+        },
+      },
+      {
         name: "gh_read_file",
         description: `Leggi un file del repository (prima dal branch del task, poi da '${s.baseBranch}'). I file lunghi arrivano a pezzi di ${FILE_READ_LIMIT} caratteri: la nota in fondo dice con quale offset leggere il resto.`,
         schema: {
@@ -180,6 +196,18 @@ export function buildToolSpecs(
         },
       },
       {
+        name: "gh_delete_files",
+        description: "Elimina uno o più file dal repository in un unico commit (per rinominare: scrivi il file nuovo con gh_write_files ed elimina il vecchio). Controlla prima che nessun altro file li usi.",
+        schema: {
+          type: "object",
+          properties: {
+            paths: { type: "array", items: { type: "string" }, description: "Percorsi dei file da eliminare" },
+            message: { type: "string", description: "Messaggio di commit" },
+          },
+          required: ["paths"],
+        },
+      },
+      {
         name: "gh_create_issue",
         description: "Apre una issue su GitHub (per segnalare bug, richiedere feature o documentare un problema trovato).",
         schema: {
@@ -201,13 +229,34 @@ export function buildToolSpecs(
         },
       },
       {
+        name: "gh_read_issue",
+        description: "Leggi una issue con tutta la discussione: titolo, stato, etichette, testo e commenti dei membri del repository.",
+        schema: {
+          type: "object",
+          properties: { issue_number: { type: "number", description: "Numero della issue" } },
+          required: ["issue_number"],
+        },
+      },
+      {
+        name: "gh_comment_issue",
+        description: "Rispondi a una issue con un commento (per esempio: cosa hai trovato, su quale branch hai corretto, cosa resta da fare).",
+        schema: {
+          type: "object",
+          properties: {
+            issue_number: { type: "number", description: "Numero della issue" },
+            body: { type: "string", description: "Testo del commento (markdown supportato)" },
+          },
+          required: ["issue_number", "body"],
+        },
+      },
+      {
         name: "gh_list_prs",
         description: "Elenca le pull request aperte nel repository (numero, titolo, autore, branch).",
         schema: { type: "object", properties: {} },
       },
       {
         name: "gh_read_pr",
-        description: "Leggi i dettagli di una pull request: titolo, descrizione, file modificati con conteggio delle righe.",
+        description: "Leggi una pull request: titolo, descrizione, file modificati con le righe cambiate (diff, fino a circa 12000 caratteri; i file rimasti fuori sono elencati) e i commenti dei membri del repository.",
         schema: {
           type: "object",
           properties: { pr_number: { type: "number", description: "Numero della PR" } },
@@ -493,6 +542,8 @@ export interface ToolContext {
   mergeRequest?: { prNumber: number; method: "merge" | "squash" | "rebase"; headSha: string; headRef: string; baseRef: string; title: string };
   /** permessi per gruppo di strumenti (idea 2); assenti = nessun controllo (test, vecchi percorsi) */
   perms?: Permissions;
+  /** archivio del branch già scaricato per gh_search_code; si butta a ogni scrittura */
+  searchCache?: { ref: string; files: RepoFile[] };
   /** workflow chiesto con l'approvazione obbligatoria: parte solo quando una persona approva */
   workflowRequest?: { workflow: string; ref: string; inputs?: Record<string, string> };
 }
@@ -834,6 +885,14 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       const list = recursive ? listFilesRecursive : listFiles;
       result = (await onTaskBranch(ctx, (ref) => list(str(args.path), ref))).join("\n") || "(vuoto)";
       emit({ agentId, agentName, progress, level: "INFO", message: `ls ${recursive ? "-R " : ""}${str(args.path) || "/"}` });
+    } else if (name === "gh_search_code") {
+      const query = str(args.query);
+      if (query.trim().length < 2) return "ERRORE: scrivi almeno 2 caratteri da cercare";
+      if (!ctx.searchCache) {
+        ctx.searchCache = await onTaskBranch(ctx, async (ref) => ({ ref, files: filesFromTarball(await downloadTarball(ref, TARBALL_MAX_BYTES)) }));
+      }
+      result = searchFiles(ctx.searchCache.files, query, str(args.path));
+      emit({ agentId, agentName, progress, level: "INFO", message: `cerca "${truncate(query, 60)}"` });
     } else if (name === "gh_read_files") {
       result = await readManyFiles(Array.isArray(args.paths) ? args.paths.map(str).filter(Boolean) : [], ctx);
       emit({ agentId, agentName, progress, level: "INFO", message: `read ${Array.isArray(args.paths) ? args.paths.length : 0} file` });
@@ -865,6 +924,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
         }
         await writeFile(filePath, fileContent, ctx.branch, fileMessage);
         ctx.wroteFiles = true;
+        ctx.searchCache = undefined;
         emit({ agentId, agentName, progress, level: "SUCCESS", message: `write ${filePath}` });
       }
       const warn = noteFileCheck(ctx, filePath, fileContent);
@@ -890,11 +950,44 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
           }
           await writeFilesAtomic(files, ctx.branch, commitMsg);
           ctx.wroteFiles = true;
+          ctx.searchCache = undefined;
           emit({ agentId, agentName, progress, level: "SUCCESS", message: `write atomico: ${files.map((f) => f.path).join(", ")}` });
           result = `${files.length} file committati atomicamente su ${ctx.branch}`;
         }
         const warns = files.map((f) => noteFileCheck(ctx, f.path, f.content)).filter(Boolean);
         if (warns.length) result = `${result}\n\n${warns.join("\n")}`;
+      }
+    } else if (name === "gh_delete_files") {
+      const paths = [...new Set((Array.isArray(args.paths) ? args.paths : []).map(str).map((p) => p.trim()).filter(Boolean))];
+      if (paths.length === 0) return "ERRORE: indica almeno un file in paths";
+      const commitMsg = str(args.message) || `SAMS: ${truncate(ctx.title, COMMIT_MSG_LIMIT)}`;
+      if (mustStage(ctx)) {
+        for (const p of paths) ctx.stagedFiles.push({ path: p, content: "", message: commitMsg, delete: true });
+        emit({ agentId, agentName, progress, level: "INFO", message: `staged eliminazione di ${paths.join(", ")}` });
+        result = `${paths.length} file da eliminare messi in attesa di approvazione`;
+      } else {
+        // Un percorso inesistente farebbe fallire tutto il commit: lo si dice prima, per nome.
+        const missing: string[] = [];
+        for (const p of paths) {
+          try {
+            await onTaskBranch(ctx, (ref) => readFile(p, ref));
+          } catch (err) {
+            if (err instanceof HttpError && err.status === 404) missing.push(p);
+            else throw err;
+          }
+        }
+        if (missing.length) return `ERRORE: ${missing.join(", ")} non esiste nel repository: nessun file eliminato.`;
+        if (!ctx.branchReady) {
+          await createBranch(ctx.branch, s.baseBranch);
+          ctx.branchReady = true;
+          emit({ agentId, agentName, level: "INFO", message: `Branch ${ctx.branch} creato` });
+        }
+        await writeFilesAtomic(paths.map((p) => ({ path: p, content: "", delete: true })), ctx.branch, commitMsg);
+        ctx.wroteFiles = true;
+        ctx.searchCache = undefined;
+        for (const p of paths) ctx.fileProblems?.delete(p);
+        emit({ agentId, agentName, progress, level: "SUCCESS", message: `eliminati: ${paths.join(", ")}` });
+        result = `${paths.length} file eliminati su ${ctx.branch}`;
       }
     } else if (name === "gh_create_issue") {
       const issue = await createIssue(
@@ -922,6 +1015,19 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       const comment = await commentOnPullRequest(prNum, str(args.body));
       result = `Commento pubblicato: ${comment.html_url}`;
       emit({ agentId, agentName, progress, level: "SUCCESS", message: `Commento su PR #${prNum}` });
+    } else if (name === "gh_read_issue") {
+      const num = Number(args.issue_number);
+      if (!Number.isInteger(num) || num <= 0) return "ERRORE: issue_number non valido";
+      result = await readIssueForAgent(num);
+      emit({ agentId, agentName, progress, level: "INFO", message: `Issue #${num} letta` });
+    } else if (name === "gh_comment_issue") {
+      const num = Number(args.issue_number);
+      if (!Number.isInteger(num) || num <= 0) return "ERRORE: issue_number non valido";
+      const body = str(args.body);
+      if (!body.trim()) return "ERRORE: il commento è vuoto";
+      const comment = await commentOnIssue(num, body);
+      result = `Commento pubblicato: ${comment.html_url}`;
+      emit({ agentId, agentName, progress, level: "SUCCESS", message: `Commento su issue #${num}` });
     } else if (name === "gh_pr_status") {
       const prNum = Number(args.pr_number);
       if (!Number.isFinite(prNum)) return "ERRORE: pr_number non valido";
@@ -1131,7 +1237,7 @@ export function concludeWithAnswer(ctx: Pick<ToolContext, "doneSummary" | "finis
  */
 const FINAL_STEP_TOOLS = new Set([
   "done", "relay_task", "remember",
-  "gh_write_file", "gh_write_files", "gh_comment_pr", "gh_create_issue",
+  "gh_write_file", "gh_write_files", "gh_delete_files", "gh_comment_pr", "gh_comment_issue", "gh_create_issue",
   "notion_write", "notion_create_page", "notion_replace_page", "notion_add_row", "notion_update_row",
 ]);
 

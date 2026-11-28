@@ -3,6 +3,8 @@ export interface PendingFile {
   path: string;
   content: string;
   message: string;
+  /** il file va eliminato (gh_delete_files, 28/11): content resta vuoto */
+  delete?: boolean;
 }
 
 /** Normalized event the runtime streams to the SAMS browser UI over SSE. */

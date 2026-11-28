@@ -46,6 +46,8 @@ export interface PendingFile {
   path: string;
   content: string;
   message: string;
+  /** il file va eliminato (gh_delete_files, 28/11): content resta vuoto */
+  delete?: boolean;
 }
 
 export type LogLevel = "INFO" | "SUCCESS" | "WARN" | "ERROR" | "IDLE";

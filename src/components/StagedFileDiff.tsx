@@ -26,7 +26,10 @@ export function StagedFileDiff({ file, agentId }: { file: PendingFile; agentId?:
   return (
     <details className="rounded-md border border-line bg-ink-800">
       <summary className="flex cursor-pointer select-none items-center gap-2 px-2 py-1.5 font-mono text-[11px] text-slate-200 hover:text-white">
-        <span className="min-w-0 flex-1 truncate">{file.path}</span>
+        <span className={cn("min-w-0 flex-1 truncate", file.delete && "line-through opacity-80")}>{file.path}</span>
+        {file.delete && (
+          <span className="shrink-0 rounded border border-rose-500/40 px-1 text-[10px] font-semibold text-rose-300">da eliminare</span>
+        )}
         {stat && (
           <span className="shrink-0 font-mono text-[10px]">
             <span className="text-emerald-400">+{stat.added}</span>{" "}

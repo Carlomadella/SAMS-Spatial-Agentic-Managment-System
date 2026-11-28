@@ -101,6 +101,42 @@ interface PullRequest {
   number: number;
 }
 
+/**
+ * L'archivio .tar.gz di un branch, per la ricerca nel codice (gh_search_code, 28/11).
+ * Una sola richiesta; GitHub rimanda a codeload con un link già autorizzato. Si legge al
+ * massimo `maxBytes`: oltre, la repo è troppo grande per cercarci dentro dal server.
+ */
+export async function downloadTarball(ref: string, maxBytes: number): Promise<Buffer> {
+  const res = await fetch(`${repoBase()}/tarball/${encodeURIComponent(ref)}`, {
+    headers: headers(),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    throw new HttpError(res.status, `GitHub ${res.status}: archivio di ${ref} non disponibile`);
+  }
+  const tooBig = () => new Error(`la repo è troppo grande per la ricerca (oltre ${Math.round(maxBytes / 1_000_000)} MB compressi)`);
+  if (Number(res.headers.get("content-length") ?? "0") > maxBytes) {
+    await res.body?.cancel().catch(() => {});
+    throw tooBig();
+  }
+  if (!res.body) return Buffer.alloc(0);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw tooBig();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
 /** Create `newBranch` from `fromBranch` (no-op if it already exists). */
 export async function createBranch(newBranch: string, fromBranch: string): Promise<void> {
   let ref: { object: { sha: string } };
@@ -344,23 +380,63 @@ function formatPrComments(all: PrComment[]): string {
   ].join("\n");
 }
 
-/** Read a PR's title, body, list of changed files and its latest comments. */
+/** Testo massimo delle righe cambiate in gh_read_pr, in tutto e per file (doc 28/11, D2.4). */
+export const PR_DIFF_BUDGET = 12000;
+const PR_DIFF_FILE_MAX = 4000;
+
+type PrFile = { filename: string; status: string; additions: number; deletions: number; patch?: string };
+
+/**
+ * Le righe cambiate, file per file, finché stanno nel budget. Un file con diff troppo
+ * lungo viene tagliato; quelli che non ci stanno più sono elencati per nome, così
+ * l'agente sa cosa leggere a parte con gh_read_file.
+ */
+function formatPrDiff(files: PrFile[], fromFork: boolean): string {
+  if (files.length === 0) return "";
+  if (fromFork) {
+    return "Righe cambiate: non mostrate, la PR arriva da un fork (codice di autori esterni al repository).";
+  }
+  const parts: string[] = ["Righe cambiate:"];
+  const left: string[] = [];
+  let used = 0;
+  for (const f of files) {
+    if (!f.patch) {
+      parts.push(`${f.filename}: righe non disponibili (file binario o diff troppo grande per GitHub)`);
+      continue;
+    }
+    if (used >= PR_DIFF_BUDGET) {
+      left.push(f.filename);
+      continue;
+    }
+    const room = Math.min(PR_DIFF_FILE_MAX, PR_DIFF_BUDGET - used);
+    const patch = f.patch.length > room ? `${f.patch.slice(0, room)}\n… [diff troncato: leggi il file con gh_read_file]` : f.patch;
+    used += Math.min(f.patch.length, room);
+    parts.push(`=== ${f.filename} ===\n${patch}`);
+  }
+  if (left.length) parts.push(`Righe non mostrate (troppo testo in una volta): ${left.join(", ")} — leggili con gh_read_file.`);
+  return parts.join("\n");
+}
+
+/** Read a PR's title, body, changed files with their lines and its latest comments. */
 export async function readPullRequest(prNumber: number): Promise<string> {
   const [pr, filesRaw, commentsRaw] = await Promise.all([
     gh(`/pulls/${prNumber}`) as Promise<{
       title: string; body: string | null; html_url: string;
-      user: { login: string }; head: { ref: string }; base: { ref: string };
+      user: { login: string };
+      head: { ref: string; repo?: { full_name: string } | null };
+      base: { ref: string; repo?: { full_name: string } };
       comments: number; review_comments: number;
     }>,
-    gh(`/pulls/${prNumber}/files?per_page=30`) as Promise<Array<{
-      filename: string; status: string; additions: number; deletions: number;
-    }>>,
+    gh(`/pulls/${prNumber}/files?per_page=30`) as Promise<PrFile[]>,
     gh(`/issues/${prNumber}/comments?per_page=100`) as Promise<PrComment[]>,
   ]);
   const files = filesRaw
     .map((f) => `  ${f.status === "added" ? "+" : f.status === "removed" ? "-" : "M"} ${f.filename} (+${f.additions}/-${f.deletions})`)
     .join("\n");
   const body = pr.body ? pr.body.slice(0, 1000) : "(nessuna descrizione)";
+  // head.repo null = il fork è stato cancellato: resta codice esterno.
+  const fromFork = pr.head.repo === null || (!!pr.head.repo && !!pr.base.repo && pr.head.repo.full_name !== pr.base.repo.full_name);
+  const diff = formatPrDiff(filesRaw, fromFork);
   return [
     `PR #${prNumber}: ${pr.title}`,
     `Autore: ${pr.user.login} | ${pr.head.ref} → ${pr.base.ref}`,
@@ -368,6 +444,7 @@ export async function readPullRequest(prNumber: number): Promise<string> {
     `URL: ${pr.html_url}`,
     `\nDescrizione:\n${body}`,
     `\nFile modificati (${filesRaw.length}):\n${files || "  (nessuno)"}`,
+    ...(diff ? [`\n${diff}`] : []),
     `\n${formatPrComments(Array.isArray(commentsRaw) ? commentsRaw : [])}`,
   ].join("\n");
 }
@@ -540,6 +617,9 @@ export async function commentOnPullRequest(prNumber: number, body: string): Prom
   })) as { html_url: string };
 }
 
+/** Commento su una issue: lo stesso endpoint dei commenti alle PR. */
+export const commentOnIssue = commentOnPullRequest;
+
 /** A GitHub issue (not a PR). */
 export interface GithubIssue {
   number: number;
@@ -607,11 +687,48 @@ export async function listIssuesForAgent(label?: string): Promise<string> {
   return lines.join("\n\n");
 }
 
+/** Testo massimo del corpo di una issue letta con gh_read_issue. */
+const ISSUE_READ_BODY_MAX = 4000;
+
+/**
+ * Una issue con la sua discussione, per lo strumento gh_read_issue (doc 28/11, D2.3).
+ * Stessa regola di gh_list_issues e dei commenti delle PR: il testo di autori esterni al
+ * repository non arriva all'agente, che ha strumenti di scrittura.
+ */
+export async function readIssueForAgent(issueNumber: number): Promise<string> {
+  const [issue, commentsRaw] = (await Promise.all([
+    gh(`/issues/${issueNumber}`),
+    gh(`/issues/${issueNumber}/comments?per_page=100`),
+  ])) as [
+    {
+      number: number; title: string; body: string | null; state: string; html_url: string;
+      user?: { login?: string }; author_association?: string; labels: Array<{ name: string }>; pull_request?: unknown;
+    },
+    PrComment[],
+  ];
+  if (issue.pull_request) return `#${issueNumber} è una pull request: usa gh_read_pr.`;
+  const trusted = TRUSTED_ASSOCIATIONS.has(String(issue.author_association ?? ""));
+  const raw = (issue.body ?? "").trim();
+  const body = !trusted
+    ? "(testo non mostrato: la issue è di un autore esterno al repository)"
+    : raw
+      ? raw.length > ISSUE_READ_BODY_MAX ? `${raw.slice(0, ISSUE_READ_BODY_MAX)}… [testo troncato]` : raw
+      : "(nessun testo)";
+  const labels = issue.labels.map((l) => l.name).join(", ");
+  return [
+    `Issue #${issue.number}: ${trusted ? issue.title : "(titolo non mostrato: autore esterno al repository)"}`,
+    `Stato: ${issue.state} | Autore: ${issue.user?.login ?? "?"}${labels ? ` | Etichette: ${labels}` : ""}`,
+    `URL: ${issue.html_url}`,
+    `\nTesto:\n${body}`,
+    `\n${formatPrComments(Array.isArray(commentsRaw) ? commentsRaw : [])}`,
+  ].join("\n");
+}
+
 /** Atomically commit multiple files to an existing branch in one Git commit.
  *  Uses the Git Data API (tree + commit) so all files land together with no
  *  partial-commit risk and no per-file sha lookups. */
 export async function writeFilesAtomic(
-  files: Array<{ path: string; content: string }>,
+  files: Array<{ path: string; content: string; delete?: boolean }>,
   branch: string,
   message: string,
 ): Promise<void> {
@@ -631,12 +748,12 @@ export async function writeFilesAtomic(
     method: "POST",
     body: JSON.stringify({
       base_tree: headCommit.tree.sha,
-      tree: files.map((f) => ({
-        path: safeTreePath(f.path),
-        mode: "100644",
-        type: "blob",
-        content: f.content,
-      })),
+      // sha null = il file viene tolto dall'albero (eliminato) nello stesso commit
+      tree: files.map((f) =>
+        f.delete
+          ? { path: safeTreePath(f.path), mode: "100644", type: "blob", sha: null }
+          : { path: safeTreePath(f.path), mode: "100644", type: "blob", content: f.content },
+      ),
     }),
   })) as { sha: string };
 

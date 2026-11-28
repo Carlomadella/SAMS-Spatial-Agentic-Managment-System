@@ -52,6 +52,8 @@ describe("buildToolSpecs gating", () => {
     expect(names).toContain("gh_write_files");
     expect(names).toContain("gh_pr_status");
     expect(names).toContain("gh_ci_jobs");
+    expect(names).toContain("gh_read_issue");
+    expect(names).toContain("gh_comment_issue");
     expect(names).not.toContain("notion_write");
   });
 

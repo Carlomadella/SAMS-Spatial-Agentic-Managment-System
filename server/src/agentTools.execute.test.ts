@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "./config";
 import { PROGRESS_CAP, PROGRESS_START, PROGRESS_STEP, executeTool, finalizeTask, summaryWithCiNote, summaryWithReadsNote, type ToolContext } from "./agentTools";
@@ -153,6 +154,119 @@ describe("executeTool — control tools", () => {
     expect(await executeTool("gh_ci_jobs", { run_id: "abc" }, ctx)).toMatch(/ERRORE/);
     expect(await executeTool("gh_ci_jobs", { run_id: 0 }, ctx)).toMatch(/ERRORE/);
     expect(await executeTool("gh_ci_jobs", { run_id: -1 }, ctx)).toMatch(/ERRORE/);
+  });
+
+  // Doc «Strumenti degli agenti» 28/11, D2.1
+  describe("gh_search_code", () => {
+    // archivio minimo: un file "o-r-abc/src/a.ts" (header ustar + contenuto)
+    const tgz = (text: string) => {
+      const body = Buffer.from(text, "utf8");
+      const h = Buffer.alloc(512);
+      h.write("o-r-abc/src/a.ts", 0);
+      h.write(body.length.toString(8).padStart(11, "0") + "\0", 124);
+      h.write("0", 156);
+      return gzipSync(Buffer.concat([h, body, Buffer.alloc((512 - (body.length % 512)) % 512), Buffer.alloc(1024)]));
+    };
+
+    it("cerca nel branch del task e riusa l'archivio per la ricerca dopo", async () => {
+      const f = vi.fn(async (url: string) => (String(url).includes("/tarball/b") ? new Response(tgz("const getRoomById = 1;\n")) : new Response("", { status: 500 })));
+      vi.stubGlobal("fetch", f);
+      const { ctx } = mkCtx();
+      expect(await executeTool("gh_search_code", { query: "getRoomById" }, ctx)).toContain("src/a.ts:1: const getRoomById = 1;");
+      expect(await executeTool("gh_search_code", { query: "const" }, ctx)).toContain("src/a.ts:1");
+      expect(f).toHaveBeenCalledTimes(1);
+    });
+
+    it("se il branch del task non esiste ancora cerca nel branch base", async () => {
+      vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+        String(url).includes("/tarball/main") ? new Response(tgz("trovato\n")) : new Response(JSON.stringify({ message: "Not Found" }), { status: 404 })));
+      const { ctx } = mkCtx();
+      expect(await executeTool("gh_search_code", { query: "trovato" }, ctx)).toContain("src/a.ts:1");
+    });
+
+    it("dopo una scrittura riscarica l'archivio (il codice è cambiato)", async () => {
+      const f = vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("/tarball/")) return new Response(tgz("xyz\n"));
+        if (u.includes("/contents/")) return new Response(JSON.stringify({ sha: "s" }), { status: 200 });
+        return new Response(JSON.stringify({ content: {}, commit: {} }), { status: 200 });
+      });
+      vi.stubGlobal("fetch", f);
+      const { ctx } = mkCtx({ branchReady: true });
+      expect(await executeTool("gh_search_code", { query: "xy" }, ctx)).toContain("src/a.ts:1");
+      await executeTool("gh_write_file", { path: "src/a.ts", content: "y" }, ctx);
+      await executeTool("gh_search_code", { query: "xy" }, ctx);
+      expect(f.mock.calls.filter(([u]) => String(u).includes("/tarball/"))).toHaveLength(2);
+    });
+
+    it("rifiuta una ricerca troppo corta", async () => {
+      const { ctx } = mkCtx();
+      expect(await executeTool("gh_search_code", { query: "a" }, ctx)).toBe("ERRORE: scrivi almeno 2 caratteri da cercare");
+    });
+  });
+
+  // Doc «Strumenti degli agenti» 28/11, D2.2
+  it("gh_delete_files con l'approvazione obbligatoria mette i file da eliminare in attesa", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    const { ctx } = mkCtx({ requireApproval: true });
+    const res = await executeTool("gh_delete_files", { paths: ["src/a.ts", "src/b.ts"], message: "via i vecchi" }, ctx);
+    expect(res).toBe("2 file da eliminare messi in attesa di approvazione");
+    expect(ctx.stagedFiles).toEqual([
+      { path: "src/a.ts", content: "", message: "via i vecchi", delete: true },
+      { path: "src/b.ts", content: "", message: "via i vecchi", delete: true },
+    ]);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("gh_delete_files senza percorsi è un errore", async () => {
+    const { ctx } = mkCtx();
+    expect(await executeTool("gh_delete_files", { paths: [] }, ctx)).toBe("ERRORE: indica almeno un file in paths");
+  });
+
+  it("gh_delete_files rifiuta un file che non esiste invece di fare un commit che fallisce", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: "Not Found" }), { status: 404 })));
+    const { ctx } = mkCtx();
+    expect(await executeTool("gh_delete_files", { paths: ["manca.ts"] }, ctx)).toMatch(/ERRORE: .*manca\.ts.* non esiste/);
+  });
+
+  it("gh_delete_files fa un commit che toglie i file dal branch del task", async () => {
+    const f = vi.fn(async (url: string, _init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes("/contents/")) return new Response(JSON.stringify({ content: Buffer.from("x").toString("base64"), encoding: "base64" }), { status: 200 });
+      if (u.includes("/git/ref/heads/")) return new Response(JSON.stringify({ object: { sha: "h" } }), { status: 200 });
+      if (u.includes("/git/commits/h")) return new Response(JSON.stringify({ tree: { sha: "t" } }), { status: 200 });
+      if (u.endsWith("/git/trees")) return new Response(JSON.stringify({ sha: "t2" }), { status: 201 });
+      if (u.endsWith("/git/commits")) return new Response(JSON.stringify({ sha: "c2" }), { status: 201 });
+      return new Response(JSON.stringify({ object: { sha: "h" } }), { status: 201 });
+    });
+    vi.stubGlobal("fetch", f);
+    const { ctx } = mkCtx({ branchReady: true });
+    expect(await executeTool("gh_delete_files", { paths: ["src/a.ts"] }, ctx)).toBe("1 file eliminati su b");
+    const tree = JSON.parse(String(f.mock.calls.find(([u]) => String(u).endsWith("/git/trees"))![1]!.body)).tree;
+    expect(tree).toEqual([{ path: "src/a.ts", mode: "100644", type: "blob", sha: null }]);
+    expect(ctx.wroteFiles).toBe(true);
+  });
+
+  // Doc «Strumenti degli agenti» 28/11, D2.3
+  it("gh_read_issue e gh_comment_issue controllano il numero prima di chiamare GitHub", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    const { ctx } = mkCtx();
+    expect(await executeTool("gh_read_issue", { issue_number: "#3" }, ctx)).toBe("ERRORE: issue_number non valido");
+    expect(await executeTool("gh_comment_issue", { issue_number: 0, body: "ok" }, ctx)).toBe("ERRORE: issue_number non valido");
+    expect(await executeTool("gh_comment_issue", { issue_number: 3, body: "  " }, ctx)).toBe("ERRORE: il commento è vuoto");
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("gh_comment_issue pubblica il commento sulla issue", async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ html_url: "https://github.com/o/r/issues/3#c1" }), { status: 201 }));
+    vi.stubGlobal("fetch", f);
+    const { ctx, events } = mkCtx();
+    expect(await executeTool("gh_comment_issue", { issue_number: 3, body: "Corretto nel branch b" }, ctx)).toBe("Commento pubblicato: https://github.com/o/r/issues/3#c1");
+    expect(String(f.mock.calls[0]![0])).toContain("/issues/3/comments");
+    expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ body: "Corretto nel branch b" });
+    expect(events.some((e) => e.message === "Commento su issue #3")).toBe(true);
   });
 
   it("validates pr_number before hitting the network", async () => {

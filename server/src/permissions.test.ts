@@ -42,6 +42,10 @@ describe("permessi — regole", () => {
     expect(groupOfTool("gh_comment_pr")).toBe("comment");
     expect(groupOfTool("gh_create_issue")).toBe("comment");
     expect(groupOfTool("relay_task")).toBe("relay");
+    expect(groupOfTool("gh_read_issue")).toBe("read");
+    expect(groupOfTool("gh_search_code")).toBe("read");
+    expect(groupOfTool("gh_delete_files")).toBe("write");
+    expect(groupOfTool("gh_comment_issue")).toBe("comment");
     expect(groupOfTool("gh_trigger_workflow")).toBe("workflow");
     expect(groupOfTool("web_fetch")).toBe("web");
     expect(groupOfTool("notion_write")).toBe("notion");
