@@ -1,6 +1,6 @@
 import { firstUserMessage } from "./agentTools";
 import { permissionsForTask } from "./permissionsLive";
-import { filterOffTools } from "./permissions";
+import { filterOffTools, groupOffered } from "./permissions";
 import { noteRequest } from "./usageLive";
 import { parseTextToolCalls, stripTextToolCalls } from "./textToolCalls";
 import { getSettings } from "./config";
@@ -210,7 +210,7 @@ export async function runOpenrouterTask(body: AssignBody, emit: (e: WireEvent) =
     guide = await loadProjectGuide(s.baseBranch);
     if (guide) emit({ agentId, agentName, level: "INFO", message: "Linee guida del progetto caricate" });
   }
-  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: true, instructions, guide });
+  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide });
 
   const ctx: ToolContext = {
     s, agentId, agentName, title, branch, requireApproval, emit,
