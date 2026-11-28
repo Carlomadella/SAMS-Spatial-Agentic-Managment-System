@@ -1,16 +1,19 @@
 // Permessi per gruppo di strumenti, per agente (idea 2 da Paperclip, scelta B del 25/11/2026).
 //
-// Sette gruppi, tre posizioni: Consentito / Chiedi prima / Spento. Scelta dell'utente: si
+// Nove gruppi, tre posizioni: Consentito / Chiedi prima / Spento. Scelta dell'utente: si
 // parte da "Chiedi prima" su tutto, come Paperclip; si cambia dalla scheda dell'agente o
 // quando arriva la richiesta («Approva sempre» sposta il gruppo su Consentito).
 // "Spento": lo strumento non viene nemmeno offerto all'agente (e se lo chiama lo stesso,
 // il server lo rifiuta). "Chiedi prima": l'agente si ferma finché una persona decide.
-// Gli strumenti interni (piano, memoria, passaggio di lavoro, done) non hanno gruppo.
+// Gli strumenti interni (piano, memoria, done) non hanno gruppo.
+// 28/11 (doc «Strumenti degli agenti», D3): «PR, issue e merge» diviso in «Commentare e
+// aprire issue» e «Merge»; il passaggio di lavoro (relay_task) ha un gruppo suo, che parte
+// su «Chiedi prima» come gli altri: un agente non mette al lavoro un collega senza chiedere.
 
 import { randomUUID } from "node:crypto";
 import type { SqlDriver, SqlRunner } from "./sql";
 
-export type PermGroup = "read" | "write" | "pr" | "workflow" | "web" | "notion" | "mcp";
+export type PermGroup = "read" | "write" | "comment" | "merge" | "workflow" | "web" | "notion" | "mcp" | "relay";
 export type PermMode = "allow" | "ask" | "off";
 export type Permissions = Record<PermGroup, PermMode>;
 
@@ -21,12 +24,17 @@ export const PERM_GROUPS: ReadonlyArray<{ id: PermGroup; label: string; tools: r
     tools: ["gh_list_files", "gh_read_file", "gh_read_files", "gh_list_issues", "gh_list_prs", "gh_read_pr", "gh_pr_status", "gh_list_ci", "gh_ci_jobs"],
   },
   { id: "write", label: "Scrivere file", tools: ["gh_write_file", "gh_write_files"] },
-  { id: "pr", label: "PR, issue e merge", tools: ["gh_create_issue", "gh_comment_pr", "gh_merge_pr"] },
+  { id: "comment", label: "Commentare e aprire issue", tools: ["gh_create_issue", "gh_comment_pr"] },
+  { id: "merge", label: "Merge", tools: ["gh_merge_pr"] },
   { id: "workflow", label: "Avviare workflow", tools: ["gh_trigger_workflow"] },
   { id: "web", label: "Web", tools: ["web_fetch"] },
   { id: "notion", label: "Notion", tools: ["notion_read", "notion_write", "notion_create_page", "notion_replace_page", "notion_add_row", "notion_update_row"] },
   { id: "mcp", label: "Strumenti esterni (MCP)", tools: ["mcp_call"] },
+  { id: "relay", label: "Passare il lavoro ad altri agenti", tools: ["relay_task"] },
 ];
+
+/** Il vecchio gruppo «PR, issue e merge» (fino al 28/11): una scelta salvata lì vale per questi. */
+const LEGACY_GROUPS: Record<string, readonly PermGroup[]> = { pr: ["comment", "merge"] };
 
 export const DEFAULT_MODE: PermMode = "ask";
 const MODES: readonly PermMode[] = ["allow", "ask", "off"];
@@ -51,12 +59,17 @@ export function groupLabel(g: PermGroup): string {
   return PERM_GROUPS.find((x) => x.id === g)?.label ?? g;
 }
 
+/** Il gruppo è offerto all'agente (strumenti e prompt): sempre, tranne quando è spento. */
+export function groupOffered(perms: Permissions | undefined, group: PermGroup): boolean {
+  return !perms || perms[group] !== "off";
+}
+
 /** Toglie gli strumenti dei gruppi spenti: l'agente non li vede nemmeno. */
 export function filterOffTools<T extends { name: string }>(specs: T[], perms: Permissions | undefined): T[] {
   if (!perms) return specs;
   return specs.filter((s) => {
     const g = groupOfTool(s.name);
-    return !g || perms[g] !== "off";
+    return !g || groupOffered(perms, g);
   });
 }
 
@@ -108,9 +121,21 @@ export async function permissionRows(db: SqlRunner, agentId: string): Promise<Pe
     `SELECT grp, mode, updated_by AS who, updated_at AS at FROM agent_permissions WHERE agent_id = ?`,
     [agentId],
   );
-  return rows
-    .filter((r) => isPermGroup(r.grp) && isPermMode(r.mode))
-    .map((r) => ({ group: r.grp as PermGroup, mode: r.mode as PermMode, updatedBy: String(r.who ?? ""), updatedAt: Number(r.at) }));
+  const out: PermissionRow[] = [];
+  const toRow = (group: PermGroup, r: (typeof rows)[number]): PermissionRow => ({
+    group,
+    mode: r.mode as PermMode,
+    updatedBy: String(r.who ?? ""),
+    updatedAt: Number(r.at),
+  });
+  for (const r of rows) if (isPermGroup(r.grp) && isPermMode(r.mode)) out.push(toRow(r.grp, r));
+  // Scelte sul vecchio gruppo: valgono per i gruppi nuovi che non hanno ancora una scelta loro.
+  for (const r of rows) {
+    const heirs = LEGACY_GROUPS[r.grp];
+    if (!heirs || !isPermMode(r.mode)) continue;
+    for (const g of heirs) if (!out.some((x) => x.group === g)) out.push(toRow(g, r));
+  }
+  return out;
 }
 
 export async function setPermission(db: SqlRunner, agentId: string, group: PermGroup, mode: PermMode, by: string, now = Date.now()): Promise<void> {

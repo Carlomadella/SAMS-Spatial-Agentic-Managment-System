@@ -8,6 +8,7 @@ import {
   describeCall,
   filterOffTools,
   groupOfTool,
+  groupOffered,
   loadPermissions,
   noteLiveMode,
   pendingPermission,
@@ -28,21 +29,30 @@ afterEach(() => {
 });
 
 describe("permessi — regole", () => {
-  it("default: «Chiedi prima» su tutti i sette gruppi", () => {
+  it("default: «Chiedi prima» su tutti i nove gruppi", () => {
     const p = defaultPermissions();
-    expect(Object.keys(p)).toHaveLength(7);
+    expect(Object.keys(p)).toHaveLength(9);
     expect(Object.values(p).every((m) => m === "ask")).toBe(true);
   });
 
   it("ogni strumento esterno ha un gruppo, quelli interni no", () => {
     expect(groupOfTool("gh_read_file")).toBe("read");
     expect(groupOfTool("gh_write_files")).toBe("write");
-    expect(groupOfTool("gh_merge_pr")).toBe("pr");
+    expect(groupOfTool("gh_merge_pr")).toBe("merge");
+    expect(groupOfTool("gh_comment_pr")).toBe("comment");
+    expect(groupOfTool("gh_create_issue")).toBe("comment");
+    expect(groupOfTool("relay_task")).toBe("relay");
     expect(groupOfTool("gh_trigger_workflow")).toBe("workflow");
     expect(groupOfTool("web_fetch")).toBe("web");
     expect(groupOfTool("notion_write")).toBe("notion");
     expect(groupOfTool("mcp_call")).toBe("mcp");
-    for (const t of ["done", "announce_plan", "remember", "recall", "relay_task"]) expect(groupOfTool(t)).toBeNull();
+    for (const t of ["done", "announce_plan", "remember", "recall"]) expect(groupOfTool(t)).toBeNull();
+  });
+
+  it("un gruppo è offerto all'agente (anche nel prompt) se non è spento", () => {
+    expect(groupOffered(undefined, "relay")).toBe(true);
+    expect(groupOffered(defaultPermissions(), "relay")).toBe(true);
+    expect(groupOffered({ ...defaultPermissions(), relay: "off" }, "relay")).toBe(false);
   });
 
   it("i gruppi spenti spariscono dagli strumenti offerti", () => {
@@ -94,6 +104,25 @@ describe("permessi — database", () => {
     await setPermission(db, "a", "web", "allow", "Carlo (owner)", 7);
     expect((await loadPermissions(db, "a")).web).toBe("allow");
   });
+
+  it("una scelta salvata sul vecchio gruppo «PR, issue e merge» vale per commentare e per il merge", async () => {
+    const db = await openDb(":memory:");
+    await db.run(
+      "INSERT INTO agent_permissions (agent_id, grp, mode, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)",
+      ["a", "pr", "off", "Carlo (owner)", 3],
+    );
+    const p = await loadPermissions(db, "a");
+    expect(p.comment).toBe("off");
+    expect(p.merge).toBe("off");
+    const rows = await permissionRows(db, "a");
+    expect(rows.find((r) => r.group === "merge")).toMatchObject({ mode: "off", updatedBy: "Carlo (owner)", updatedAt: 3 });
+    // la scelta nuova su un gruppo vince su quella vecchia, l'altro gruppo la eredita ancora
+    await setPermission(db, "a", "comment", "allow", "Anna (editor)", 9);
+    const q = await loadPermissions(db, "a");
+    expect(q.comment).toBe("allow");
+    expect(q.merge).toBe("off");
+    expect((await permissionRows(db, "a")).filter((r) => r.group === "comment")).toHaveLength(1);
+  });
 });
 
 describe("permessi — richieste in attesa", () => {
@@ -108,7 +137,7 @@ describe("permessi — richieste in attesa", () => {
 
   it("la risposta vale solo per la richiesta vista, non per una arrivata dopo", async () => {
     void askPermission(req("a", "vecchia"));
-    const p = askPermission({ ...req("a", "nuova"), group: "pr", tool: "gh_merge_pr" });
+    const p = askPermission({ ...req("a", "nuova"), group: "merge", tool: "gh_merge_pr" });
     expect(answerPermission("a", "vecchia", "always")).toBeNull();
     expect(pendingPermission("a")?.id).toBe("nuova");
     expect(answerPermission("a", "nuova", "deny")?.tool).toBe("gh_merge_pr");
@@ -168,7 +197,16 @@ describe("permissionGate", () => {
     await Promise.resolve();
     answerPermission("a", pendingPermission("a")!.id, "deny");
     expect(await p).toMatch(/non concesso/);
-    expect(c.perms?.pr).toBe("ask");
+    expect(c.perms?.merge).toBe("ask");
+  });
+
+  it("passare il lavoro a un collega chiede prima, come gli altri gruppi (scelta del 28/11)", async () => {
+    const c = ctx(defaultPermissions());
+    const p = permissionGate("relay_task", { target: "Sim-Dev", title: "correggi" }, c);
+    await Promise.resolve();
+    expect(pendingPermission("a")).toMatchObject({ group: "relay", tool: "relay_task" });
+    answerPermission("a", pendingPermission("a")!.id, "deny");
+    expect(await p).toMatch(/non concesso/);
   });
 
   it("task annullato mentre aspetta: il ciclo si ferma", async () => {

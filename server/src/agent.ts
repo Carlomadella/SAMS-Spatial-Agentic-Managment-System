@@ -1,6 +1,6 @@
 import { firstUserMessage } from "./agentTools";
 import { permissionsForTask } from "./permissionsLive";
-import { filterOffTools } from "./permissions";
+import { filterOffTools, groupOffered } from "./permissions";
 import { noteRequest } from "./usageLive";
 import type { Content, FunctionDeclaration, Part } from "@google/genai";
 import { geminiModel, generateWithRetryStream } from "./gemini";
@@ -147,7 +147,7 @@ export async function runGeminiTask(body: AssignBody, emit: (e: WireEvent) => vo
     : "";
   if (savedMemories.length) emit({ agentId, agentName, level: "INFO", message: `Memoria: ${savedMemories.length} voci caricate` });
 
-  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: true, instructions, guide, memories });
+  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide, memories });
 
   const ctx: ToolContext = {
     s, agentId, agentName, title, branch, requireApproval, emit,
