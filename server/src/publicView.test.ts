@@ -33,7 +33,7 @@ const input = (): PublicSnapshotInput => ({
 
 describe("buildPublicSnapshot", () => {
   it("flattens status, metrics and garden into a read-only view", () => {
-    const s = buildPublicSnapshot(input());
+    const s = buildPublicSnapshot({ ...input(), exposeRepo: true });
     expect(s.generatedAt).toBe(1000);
     expect(s.runtime).toEqual({ provider: "gemini", ready: true, repo: "acme/app", baseBranch: "main", model: "flash" });
     expect(s.metrics.tasksCompleted).toBe(3);
@@ -66,5 +66,20 @@ describe("buildPublicSnapshot", () => {
     expect(buildPublicSnapshot({ ...input(), viewers: 3 }).viewers).toBe(3);
     expect(buildPublicSnapshot({ ...input(), viewers: -2 }).viewers).toBe(0);
     expect(buildPublicSnapshot({ ...input(), viewers: 2.9 }).viewers).toBe(2);
+  });
+});
+
+describe("buildPublicSnapshot: repo solo dietro il token (revisione 28/11)", () => {
+  it("senza exposeRepo nasconde repo e branch base", () => {
+    const s = buildPublicSnapshot(input());
+    expect(s.runtime.repo).toBe("");
+    expect(s.runtime.baseBranch).toBe("");
+    expect(s.runtime.provider).toBe("gemini");
+  });
+
+  it("con exposeRepo li mostra", () => {
+    const s = buildPublicSnapshot({ ...input(), exposeRepo: true });
+    expect(s.runtime.repo).toBe("acme/app");
+    expect(s.runtime.baseBranch).toBe("main");
   });
 });

@@ -98,8 +98,8 @@ export function PublicDashboard() {
                 {[
                   ["Provider", snap.runtime.provider],
                   ["Modello", snap.runtime.model],
-                  ["Repo", snap.runtime.repo],
-                  ["Branch base", snap.runtime.baseBranch],
+                  ["Repo", snap.runtime.repo || "—"],
+                  ["Branch base", snap.runtime.baseBranch || "—"],
                   ["Uptime", fmtUptime(snap.metrics.uptimeSec)],
                   ["Agenti", snap.world ? `${snap.world.agents} · ${snap.world.working} attivi` : "—"],
                 ].map(([k, v]) => (

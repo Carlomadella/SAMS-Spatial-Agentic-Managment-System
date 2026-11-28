@@ -28,3 +28,13 @@ export function actorLabel(role: Role, name?: unknown): string {
   const clean = sanitizeActor(name);
   return clean ? `${clean} (${role})` : role;
 }
+
+/**
+ * Etichetta di chi agisce, con il nome **dell'account** quando la richiesta ha una sessione
+ * (revisione 28/11): il nome dichiarato dal client si poteva cambiare a piacere, e finiva in
+ * "assegnato da", nei commenti e nelle versioni. Senza account (token statici) resta quello
+ * dichiarato.
+ */
+export function accountActor(role: Role, accountName: string | null | undefined, declared?: unknown): string {
+  return actorLabel(role, accountName ? accountName : declared);
+}

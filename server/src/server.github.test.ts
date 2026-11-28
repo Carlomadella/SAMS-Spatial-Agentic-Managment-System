@@ -216,3 +216,19 @@ describe("Ambienti Dev/Staging/Prod", () => {
     expect(st.envBranches).toEqual({ dev: "", staging: "", prod: "" });
   });
 });
+
+describe("Revisione 28/11", () => {
+  it("la dashboard pubblica aperta (senza token di sola lettura) non mostra repo e branch", async () => {
+    const res = await call("GET", "/api/public");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { runtime: { repo: string; baseBranch: string } };
+    expect(body.runtime.repo).toBe("");
+    expect(body.runtime.baseBranch).toBe("");
+  });
+
+  it("in chat l'autore è il nome dell'account, non quello scritto dal client", async () => {
+    const res = await call("POST", "/api/chat", session, { author: "Qualcun altro", text: "ciao" });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { author: string }).author).toBe("Mario");
+  });
+});

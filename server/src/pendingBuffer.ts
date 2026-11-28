@@ -14,6 +14,8 @@ export interface PendingWork {
   workflow?: { workflow: string; ref: string; inputs?: Record<string, string> };
   /** Repo, token e branch base del task: chi approva committa lì, non sulla repo del server. */
   github?: GithubContext;
+  /** Account SAMS di chi ha avviato il task ("" = nessuno): con il GitHub per utente approva lui o l'owner. */
+  ownerUserId?: string;
   createdAt: number;
 }
 
