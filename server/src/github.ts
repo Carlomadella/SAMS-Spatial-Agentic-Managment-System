@@ -680,7 +680,7 @@ export async function readIssueForAgent(issueNumber: number): Promise<string> {
       : "(nessun testo)";
   const labels = issue.labels.map((l) => l.name).join(", ");
   return [
-    `Issue #${issue.number}: ${issue.title}`,
+    `Issue #${issue.number}: ${trusted ? issue.title : "(titolo non mostrato: autore esterno al repository)"}`,
     `Stato: ${issue.state} | Autore: ${issue.user?.login ?? "?"}${labels ? ` | Etichette: ${labels}` : ""}`,
     `URL: ${issue.html_url}`,
     `\nTesto:\n${body}`,
@@ -692,7 +692,7 @@ export async function readIssueForAgent(issueNumber: number): Promise<string> {
  *  Uses the Git Data API (tree + commit) so all files land together with no
  *  partial-commit risk and no per-file sha lookups. */
 export async function writeFilesAtomic(
-  files: Array<{ path: string; content: string }>,
+  files: Array<{ path: string; content: string; delete?: boolean }>,
   branch: string,
   message: string,
 ): Promise<void> {
@@ -712,12 +712,12 @@ export async function writeFilesAtomic(
     method: "POST",
     body: JSON.stringify({
       base_tree: headCommit.tree.sha,
-      tree: files.map((f) => ({
-        path: safeTreePath(f.path),
-        mode: "100644",
-        type: "blob",
-        content: f.content,
-      })),
+      // sha null = il file viene tolto dall'albero (eliminato) nello stesso commit
+      tree: files.map((f) =>
+        f.delete
+          ? { path: safeTreePath(f.path), mode: "100644", type: "blob", sha: null }
+          : { path: safeTreePath(f.path), mode: "100644", type: "blob", content: f.content },
+      ),
     }),
   })) as { sha: string };
 

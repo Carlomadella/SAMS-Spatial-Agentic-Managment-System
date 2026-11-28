@@ -155,6 +155,49 @@ describe("executeTool — control tools", () => {
     expect(await executeTool("gh_ci_jobs", { run_id: -1 }, ctx)).toMatch(/ERRORE/);
   });
 
+  // Doc «Strumenti degli agenti» 28/11, D2.2
+  it("gh_delete_files con l'approvazione obbligatoria mette i file da eliminare in attesa", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    const { ctx } = mkCtx({ requireApproval: true });
+    const res = await executeTool("gh_delete_files", { paths: ["src/a.ts", "src/b.ts"], message: "via i vecchi" }, ctx);
+    expect(res).toBe("2 file da eliminare messi in attesa di approvazione");
+    expect(ctx.stagedFiles).toEqual([
+      { path: "src/a.ts", content: "", message: "via i vecchi", delete: true },
+      { path: "src/b.ts", content: "", message: "via i vecchi", delete: true },
+    ]);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("gh_delete_files senza percorsi è un errore", async () => {
+    const { ctx } = mkCtx();
+    expect(await executeTool("gh_delete_files", { paths: [] }, ctx)).toBe("ERRORE: indica almeno un file in paths");
+  });
+
+  it("gh_delete_files rifiuta un file che non esiste invece di fare un commit che fallisce", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: "Not Found" }), { status: 404 })));
+    const { ctx } = mkCtx();
+    expect(await executeTool("gh_delete_files", { paths: ["manca.ts"] }, ctx)).toMatch(/ERRORE: .*manca\.ts.* non esiste/);
+  });
+
+  it("gh_delete_files fa un commit che toglie i file dal branch del task", async () => {
+    const f = vi.fn(async (url: string, _init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes("/contents/")) return new Response(JSON.stringify({ content: Buffer.from("x").toString("base64"), encoding: "base64" }), { status: 200 });
+      if (u.includes("/git/ref/heads/")) return new Response(JSON.stringify({ object: { sha: "h" } }), { status: 200 });
+      if (u.includes("/git/commits/h")) return new Response(JSON.stringify({ tree: { sha: "t" } }), { status: 200 });
+      if (u.endsWith("/git/trees")) return new Response(JSON.stringify({ sha: "t2" }), { status: 201 });
+      if (u.endsWith("/git/commits")) return new Response(JSON.stringify({ sha: "c2" }), { status: 201 });
+      return new Response(JSON.stringify({ object: { sha: "h" } }), { status: 201 });
+    });
+    vi.stubGlobal("fetch", f);
+    const { ctx } = mkCtx({ branchReady: true });
+    expect(await executeTool("gh_delete_files", { paths: ["src/a.ts"] }, ctx)).toBe("1 file eliminati su b");
+    const tree = JSON.parse(String(f.mock.calls.find(([u]) => String(u).endsWith("/git/trees"))![1]!.body)).tree;
+    expect(tree).toEqual([{ path: "src/a.ts", mode: "100644", type: "blob", sha: null }]);
+    expect(ctx.wroteFiles).toBe(true);
+  });
+
   // Doc «Strumenti degli agenti» 28/11, D2.3
   it("gh_read_issue e gh_comment_issue controllano il numero prima di chiamare GitHub", async () => {
     const f = vi.fn();

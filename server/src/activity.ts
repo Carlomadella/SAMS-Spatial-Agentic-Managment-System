@@ -19,6 +19,7 @@ const BY_TOOL: Record<string, Activity> = {
   announce_plan: "read",
   gh_write_file: "write",
   gh_write_files: "write",
+  gh_delete_files: "write",
   gh_create_issue: "write",
   gh_comment_pr: "write",
   gh_comment_issue: "write",

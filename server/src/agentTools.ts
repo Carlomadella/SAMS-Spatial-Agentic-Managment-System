@@ -182,6 +182,18 @@ export function buildToolSpecs(
         },
       },
       {
+        name: "gh_delete_files",
+        description: "Elimina uno o più file dal repository in un unico commit (per rinominare: scrivi il file nuovo con gh_write_files ed elimina il vecchio). Controlla prima che nessun altro file li usi.",
+        schema: {
+          type: "object",
+          properties: {
+            paths: { type: "array", items: { type: "string" }, description: "Percorsi dei file da eliminare" },
+            message: { type: "string", description: "Messaggio di commit" },
+          },
+          required: ["paths"],
+        },
+      },
+      {
         name: "gh_create_issue",
         description: "Apre una issue su GitHub (per segnalare bug, richiedere feature o documentare un problema trovato).",
         schema: {
@@ -919,6 +931,37 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
         const warns = files.map((f) => noteFileCheck(ctx, f.path, f.content)).filter(Boolean);
         if (warns.length) result = `${result}\n\n${warns.join("\n")}`;
       }
+    } else if (name === "gh_delete_files") {
+      const paths = [...new Set((Array.isArray(args.paths) ? args.paths : []).map(str).map((p) => p.trim()).filter(Boolean))];
+      if (paths.length === 0) return "ERRORE: indica almeno un file in paths";
+      const commitMsg = str(args.message) || `SAMS: ${truncate(ctx.title, COMMIT_MSG_LIMIT)}`;
+      if (mustStage(ctx)) {
+        for (const p of paths) ctx.stagedFiles.push({ path: p, content: "", message: commitMsg, delete: true });
+        emit({ agentId, agentName, progress, level: "INFO", message: `staged eliminazione di ${paths.join(", ")}` });
+        result = `${paths.length} file da eliminare messi in attesa di approvazione`;
+      } else {
+        // Un percorso inesistente farebbe fallire tutto il commit: lo si dice prima, per nome.
+        const missing: string[] = [];
+        for (const p of paths) {
+          try {
+            await onTaskBranch(ctx, (ref) => readFile(p, ref));
+          } catch (err) {
+            if (err instanceof HttpError && err.status === 404) missing.push(p);
+            else throw err;
+          }
+        }
+        if (missing.length) return `ERRORE: ${missing.join(", ")} non esiste nel repository: nessun file eliminato.`;
+        if (!ctx.branchReady) {
+          await createBranch(ctx.branch, s.baseBranch);
+          ctx.branchReady = true;
+          emit({ agentId, agentName, level: "INFO", message: `Branch ${ctx.branch} creato` });
+        }
+        await writeFilesAtomic(paths.map((p) => ({ path: p, content: "", delete: true })), ctx.branch, commitMsg);
+        ctx.wroteFiles = true;
+        for (const p of paths) ctx.fileProblems?.delete(p);
+        emit({ agentId, agentName, progress, level: "SUCCESS", message: `eliminati: ${paths.join(", ")}` });
+        result = `${paths.length} file eliminati su ${ctx.branch}`;
+      }
     } else if (name === "gh_create_issue") {
       const issue = await createIssue(
         str(args.title),
@@ -1167,7 +1210,7 @@ export function concludeWithAnswer(ctx: Pick<ToolContext, "doneSummary" | "finis
  */
 const FINAL_STEP_TOOLS = new Set([
   "done", "relay_task", "remember",
-  "gh_write_file", "gh_write_files", "gh_comment_pr", "gh_comment_issue", "gh_create_issue",
+  "gh_write_file", "gh_write_files", "gh_delete_files", "gh_comment_pr", "gh_comment_issue", "gh_create_issue",
   "notion_write", "notion_create_page", "notion_replace_page", "notion_add_row", "notion_update_row",
 ]);
 

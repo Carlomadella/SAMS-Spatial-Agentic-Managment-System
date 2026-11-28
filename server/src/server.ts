@@ -1985,7 +1985,7 @@ app.post("/api/review/:agentId/changes", requireRole("editor"), async (req: Requ
         if (work.branch === baseBranch) branch = reviewBranchName(work.agentName);
         await createBranch(branch, baseBranch);
         await writeFilesAtomic(
-          work.files.map((f) => ({ path: f.path, content: f.content })),
+          work.files.map((f) => ({ path: f.path, content: f.content, delete: f.delete })),
           branch,
           `SAMS(${work.agentName}): ${work.title.slice(0, 60)} — proposta da rivedere`,
         );
@@ -2050,7 +2050,7 @@ app.post("/api/approve/:agentId", requireRole("editor"), async (req: Request, re
         const commitMsg = work.files.length === 1
           ? work.files[0].message
           : `SAMS(${agentName}): ${work.title} — ${work.files.length} file`;
-        await writeFilesAtomic(work.files.map((f) => ({ path: f.path, content: f.content })), work.branch, commitMsg);
+        await writeFilesAtomic(work.files.map((f) => ({ path: f.path, content: f.content, delete: f.delete })), work.branch, commitMsg);
         broadcast({ agentId, agentName, level: "SUCCESS", message: `${work.files.length} file committati su ${work.branch}${toMain ? " (confermato da una persona)" : ""}` });
       }
       if (work.merge) {
