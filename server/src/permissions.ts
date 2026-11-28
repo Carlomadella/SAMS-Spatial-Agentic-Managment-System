@@ -21,7 +21,7 @@ export const PERM_GROUPS: ReadonlyArray<{ id: PermGroup; label: string; tools: r
   {
     id: "read",
     label: "Leggere (file, PR, issue, CI)",
-    tools: ["gh_list_files", "gh_read_file", "gh_read_files", "gh_list_issues", "gh_list_prs", "gh_read_pr", "gh_read_issue", "gh_pr_status", "gh_list_ci", "gh_ci_jobs"],
+    tools: ["gh_list_files", "gh_search_code", "gh_read_file", "gh_read_files", "gh_list_issues", "gh_list_prs", "gh_read_pr", "gh_read_issue", "gh_pr_status", "gh_list_ci", "gh_ci_jobs"],
   },
   { id: "write", label: "Scrivere ed eliminare file", tools: ["gh_write_file", "gh_write_files", "gh_delete_files"] },
   { id: "comment", label: "Commentare e aprire issue", tools: ["gh_create_issue", "gh_comment_pr", "gh_comment_issue"] },

@@ -101,6 +101,42 @@ interface PullRequest {
   number: number;
 }
 
+/**
+ * L'archivio .tar.gz di un branch, per la ricerca nel codice (gh_search_code, 28/11).
+ * Una sola richiesta; GitHub rimanda a codeload con un link già autorizzato. Si legge al
+ * massimo `maxBytes`: oltre, la repo è troppo grande per cercarci dentro dal server.
+ */
+export async function downloadTarball(ref: string, maxBytes: number): Promise<Buffer> {
+  const res = await fetch(`${repoBase()}/tarball/${encodeURIComponent(ref)}`, {
+    headers: headers(),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    throw new HttpError(res.status, `GitHub ${res.status}: archivio di ${ref} non disponibile`);
+  }
+  const tooBig = () => new Error(`la repo è troppo grande per la ricerca (oltre ${Math.round(maxBytes / 1_000_000)} MB compressi)`);
+  if (Number(res.headers.get("content-length") ?? "0") > maxBytes) {
+    await res.body?.cancel().catch(() => {});
+    throw tooBig();
+  }
+  if (!res.body) return Buffer.alloc(0);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw tooBig();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
 /** Create `newBranch` from `fromBranch` (no-op if it already exists). */
 export async function createBranch(newBranch: string, fromBranch: string): Promise<void> {
   let ref: { object: { sha: string } };

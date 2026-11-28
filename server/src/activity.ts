@@ -6,6 +6,7 @@ export type Activity = "read" | "write" | "test";
 
 const BY_TOOL: Record<string, Activity> = {
   gh_list_files: "read",
+  gh_search_code: "read",
   gh_read_file: "read",
   gh_read_files: "read",
   gh_list_issues: "read",

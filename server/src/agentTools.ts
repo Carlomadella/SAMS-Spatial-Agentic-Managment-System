@@ -22,6 +22,7 @@ import {
   triggerWorkflow,
   listFiles,
   listFilesRecursive,
+  downloadTarball,
   listIssuesForAgent,
   commentOnIssue,
   readIssueForAgent,
@@ -52,6 +53,7 @@ import { throwIfCancelled } from "./taskRuns";
 import { noteToolStep } from "./checkpointLive";
 import { askPermission, currentMode, describeCall, groupLabel, groupOfTool, newRequestId, type Permissions } from "./permissions";
 import { checkFile } from "./fileChecks";
+import { filesFromTarball, searchFiles, TARBALL_MAX_BYTES, type RepoFile } from "./repoSearch";
 import { decideWorkflow } from "./workflowGuard";
 
 // --- tunable limits (named, so both loops stay in sync) ---------------------
@@ -129,6 +131,18 @@ export function buildToolSpecs(
             path: { type: "string", description: "cartella, vuoto = root" },
             recursive: { type: "boolean", description: "true = tutti i file delle sottocartelle, col percorso completo" },
           },
+        },
+      },
+      {
+        name: "gh_search_code",
+        description: `Cerca un testo in TUTTI i file del repository (branch del task, o '${s.baseBranch}' se il branch non c'è ancora), senza distinguere maiuscole: restituisce percorso, numero di riga e riga di ogni risultato. Usalo per trovare dove è definita o usata una funzione invece di leggere i file uno per uno.`,
+        schema: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Testo da cercare (almeno 2 caratteri), es. getRoomById" },
+            path: { type: "string", description: "Facoltativo: cerca solo sotto questa cartella, es. server/src/" },
+          },
+          required: ["query"],
         },
       },
       {
@@ -528,6 +542,8 @@ export interface ToolContext {
   mergeRequest?: { prNumber: number; method: "merge" | "squash" | "rebase"; headSha: string; headRef: string; baseRef: string; title: string };
   /** permessi per gruppo di strumenti (idea 2); assenti = nessun controllo (test, vecchi percorsi) */
   perms?: Permissions;
+  /** archivio del branch già scaricato per gh_search_code; si butta a ogni scrittura */
+  searchCache?: { ref: string; files: RepoFile[] };
   /** workflow chiesto con l'approvazione obbligatoria: parte solo quando una persona approva */
   workflowRequest?: { workflow: string; ref: string; inputs?: Record<string, string> };
 }
@@ -869,6 +885,14 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       const list = recursive ? listFilesRecursive : listFiles;
       result = (await onTaskBranch(ctx, (ref) => list(str(args.path), ref))).join("\n") || "(vuoto)";
       emit({ agentId, agentName, progress, level: "INFO", message: `ls ${recursive ? "-R " : ""}${str(args.path) || "/"}` });
+    } else if (name === "gh_search_code") {
+      const query = str(args.query);
+      if (query.trim().length < 2) return "ERRORE: scrivi almeno 2 caratteri da cercare";
+      if (!ctx.searchCache) {
+        ctx.searchCache = await onTaskBranch(ctx, async (ref) => ({ ref, files: filesFromTarball(await downloadTarball(ref, TARBALL_MAX_BYTES)) }));
+      }
+      result = searchFiles(ctx.searchCache.files, query, str(args.path));
+      emit({ agentId, agentName, progress, level: "INFO", message: `cerca "${truncate(query, 60)}"` });
     } else if (name === "gh_read_files") {
       result = await readManyFiles(Array.isArray(args.paths) ? args.paths.map(str).filter(Boolean) : [], ctx);
       emit({ agentId, agentName, progress, level: "INFO", message: `read ${Array.isArray(args.paths) ? args.paths.length : 0} file` });
@@ -900,6 +924,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
         }
         await writeFile(filePath, fileContent, ctx.branch, fileMessage);
         ctx.wroteFiles = true;
+        ctx.searchCache = undefined;
         emit({ agentId, agentName, progress, level: "SUCCESS", message: `write ${filePath}` });
       }
       const warn = noteFileCheck(ctx, filePath, fileContent);
@@ -925,6 +950,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
           }
           await writeFilesAtomic(files, ctx.branch, commitMsg);
           ctx.wroteFiles = true;
+          ctx.searchCache = undefined;
           emit({ agentId, agentName, progress, level: "SUCCESS", message: `write atomico: ${files.map((f) => f.path).join(", ")}` });
           result = `${files.length} file committati atomicamente su ${ctx.branch}`;
         }
@@ -958,6 +984,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
         }
         await writeFilesAtomic(paths.map((p) => ({ path: p, content: "", delete: true })), ctx.branch, commitMsg);
         ctx.wroteFiles = true;
+        ctx.searchCache = undefined;
         for (const p of paths) ctx.fileProblems?.delete(p);
         emit({ agentId, agentName, progress, level: "SUCCESS", message: `eliminati: ${paths.join(", ")}` });
         result = `${paths.length} file eliminati su ${ctx.branch}`;

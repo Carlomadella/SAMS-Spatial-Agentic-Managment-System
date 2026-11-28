@@ -52,6 +52,7 @@ describe("ciOutcome", () => {
 describe("activityForTool — strumenti del 28/11", () => {
   it("leggere una issue è lettura, rispondere è scrittura", () => {
     expect(activityForTool("gh_read_issue")).toBe("read");
+    expect(activityForTool("gh_search_code")).toBe("read");
     expect(activityForTool("gh_comment_issue")).toBe("write");
     expect(activityForTool("gh_delete_files")).toBe("write");
   });

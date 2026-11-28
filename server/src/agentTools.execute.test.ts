@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "./config";
 import { PROGRESS_CAP, PROGRESS_START, PROGRESS_STEP, executeTool, finalizeTask, summaryWithCiNote, summaryWithReadsNote, type ToolContext } from "./agentTools";
@@ -153,6 +154,55 @@ describe("executeTool — control tools", () => {
     expect(await executeTool("gh_ci_jobs", { run_id: "abc" }, ctx)).toMatch(/ERRORE/);
     expect(await executeTool("gh_ci_jobs", { run_id: 0 }, ctx)).toMatch(/ERRORE/);
     expect(await executeTool("gh_ci_jobs", { run_id: -1 }, ctx)).toMatch(/ERRORE/);
+  });
+
+  // Doc «Strumenti degli agenti» 28/11, D2.1
+  describe("gh_search_code", () => {
+    // archivio minimo: un file "o-r-abc/src/a.ts" (header ustar + contenuto)
+    const tgz = (text: string) => {
+      const body = Buffer.from(text, "utf8");
+      const h = Buffer.alloc(512);
+      h.write("o-r-abc/src/a.ts", 0);
+      h.write(body.length.toString(8).padStart(11, "0") + "\0", 124);
+      h.write("0", 156);
+      return gzipSync(Buffer.concat([h, body, Buffer.alloc((512 - (body.length % 512)) % 512), Buffer.alloc(1024)]));
+    };
+
+    it("cerca nel branch del task e riusa l'archivio per la ricerca dopo", async () => {
+      const f = vi.fn(async (url: string) => (String(url).includes("/tarball/b") ? new Response(tgz("const getRoomById = 1;\n")) : new Response("", { status: 500 })));
+      vi.stubGlobal("fetch", f);
+      const { ctx } = mkCtx();
+      expect(await executeTool("gh_search_code", { query: "getRoomById" }, ctx)).toContain("src/a.ts:1: const getRoomById = 1;");
+      expect(await executeTool("gh_search_code", { query: "const" }, ctx)).toContain("src/a.ts:1");
+      expect(f).toHaveBeenCalledTimes(1);
+    });
+
+    it("se il branch del task non esiste ancora cerca nel branch base", async () => {
+      vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+        String(url).includes("/tarball/main") ? new Response(tgz("trovato\n")) : new Response(JSON.stringify({ message: "Not Found" }), { status: 404 })));
+      const { ctx } = mkCtx();
+      expect(await executeTool("gh_search_code", { query: "trovato" }, ctx)).toContain("src/a.ts:1");
+    });
+
+    it("dopo una scrittura riscarica l'archivio (il codice è cambiato)", async () => {
+      const f = vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("/tarball/")) return new Response(tgz("xyz\n"));
+        if (u.includes("/contents/")) return new Response(JSON.stringify({ sha: "s" }), { status: 200 });
+        return new Response(JSON.stringify({ content: {}, commit: {} }), { status: 200 });
+      });
+      vi.stubGlobal("fetch", f);
+      const { ctx } = mkCtx({ branchReady: true });
+      expect(await executeTool("gh_search_code", { query: "xy" }, ctx)).toContain("src/a.ts:1");
+      await executeTool("gh_write_file", { path: "src/a.ts", content: "y" }, ctx);
+      await executeTool("gh_search_code", { query: "xy" }, ctx);
+      expect(f.mock.calls.filter(([u]) => String(u).includes("/tarball/"))).toHaveLength(2);
+    });
+
+    it("rifiuta una ricerca troppo corta", async () => {
+      const { ctx } = mkCtx();
+      expect(await executeTool("gh_search_code", { query: "a" }, ctx)).toBe("ERRORE: scrivi almeno 2 caratteri da cercare");
+    });
   });
 
   // Doc «Strumenti degli agenti» 28/11, D2.2
