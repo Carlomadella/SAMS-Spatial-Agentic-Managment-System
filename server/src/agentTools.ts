@@ -819,13 +819,33 @@ async function readManyFiles(paths: string[], ctx: ToolContext): Promise<string>
  * Controllo dei permessi prima di eseguire uno strumento. null = si può procedere;
  * altrimenti il testo da restituire al modello come risultato (azione non eseguita).
  */
+/** Un percorso dentro .github/workflows/ (comunque sia scritto: maiuscole, "./", "/"). */
+export function isWorkflowPath(p: string): boolean {
+  return p.trim().replace(/\\/g, "/").replace(/^(\.\/|\/)+/, "").toLowerCase().startsWith(".github/workflows/");
+}
+
+/** I percorsi che uno strumento di scrittura vuole toccare. */
+function pathsOfWrite(name: string, args: Record<string, unknown>): string[] {
+  if (name === "gh_write_file") return [str(args.path)];
+  if (name === "gh_write_files") return (Array.isArray(args.files) ? args.files : []).map((f) => str((f as Record<string, unknown>)?.path));
+  if (name === "gh_delete_files") return (Array.isArray(args.paths) ? args.paths : []).map(str);
+  return [];
+}
+
+export const WORKFLOW_FILES_LABEL = "File della CI (.github/workflows)";
+
 export async function permissionGate(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<string | null> {
   const group = groupOfTool(name);
   if (!group || !ctx.perms) return null;
   const { agentId, agentName, emit } = ctx;
-  const mode = currentMode(agentId, group, ctx.perms);
+  let mode = currentMode(agentId, group, ctx.perms);
+  // Doc 28/11, D1: un workflow gira con i segreti della repo. Scriverlo o eliminarlo lo
+  // approva sempre una persona, anche con «Scrivere» su Consentito; se le scritture vanno
+  // già in attesa di approvazione, la persona lo vede lì e non serve chiedere due volte.
+  const ciFiles = group === "write" && mode === "allow" && !mustStage(ctx) && pathsOfWrite(name, args).some(isWorkflowPath);
+  if (ciFiles) mode = "ask";
   if (mode === "allow") return null;
-  const label = groupLabel(group);
+  const label = ciFiles ? WORKFLOW_FILES_LABEL : groupLabel(group);
   if (mode === "off") {
     emit({ agentId, agentName, level: "WARN", message: `${name} rifiutato: il gruppo «${label}» è spento per questo agente` });
     return `ERRORE: il gruppo di strumenti «${label}» è spento per questo agente: non puoi usare ${name}. Prosegui senza, o spiega nel riassunto cosa serve.`;
@@ -845,6 +865,7 @@ export async function permissionGate(name: string, args: Record<string, unknown>
     return `ERRORE: richiesta di permesso annullata. Non usare ${name}.`;
   }
   if (outcome === "always") {
+    // per i file della CI «sempre» vale per gli altri file: il prossimo workflow chiede di nuovo
     ctx.perms[group] = "allow";
     emit({ agentId, agentName, level: "INFO", message: `Permesso «${label}» concesso per sempre` });
     return null;

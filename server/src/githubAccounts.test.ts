@@ -101,7 +101,8 @@ describe("indirizzi OAuth", () => {
     expect(u.origin + u.pathname).toBe("https://github.com/login/oauth/authorize");
     expect(u.searchParams.get("client_id")).toBe("cid");
     expect(u.searchParams.get("redirect_uri")).toBe("https://sams.example/api/github/callback");
-    expect(u.searchParams.get("scope")).toBe("repo");
+    // 28/11, D1: anche "workflow", per far scrivere agli agenti il file della CI
+    expect(u.searchParams.get("scope")).toBe("repo workflow");
     expect(u.searchParams.get("state")).toBe("st4te");
   });
   it("callbackUrl", () => {

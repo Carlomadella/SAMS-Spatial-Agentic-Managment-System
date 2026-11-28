@@ -65,6 +65,7 @@ export function composeSystem(o: {
     (o.repoEnabled
       ? `Per i file di codice del repository usa gli strumenti gh_*. Quando scrivi più file usa gh_write_files (commit atomico) invece di più gh_write_file consecutivi. ` +
         `Dopo aver scritto del codice su un branch, avvia subito i test con gh_trigger_workflow (di solito "ci.yml") sul branch, poi usa gh_list_ci per trovare il run_id e gh_ci_jobs per leggere i risultati. Se ci sono fallimenti, correggi il codice e ripeti. ` +
+        `Se la repo non ha una CI (nessun file in .github/workflows/), creala tu con gh_write_files in .github/workflows/ci.yml, con «on: push», «pull_request» e «workflow_dispatch», che installa le dipendenze, compila ed esegue i test: con «on: push» parte da sola ai push sul branch del task. Il file della CI lo approva sempre una persona. ` +
         `Mergia con gh_merge_pr solo quando tutti i check CI sono verdi (gh_pr_status mostra Mergeable: sì). `
       : `Il repository GitHub non è configurato: non puoi usare strumenti gh_*. `) +
     (o.relayEnabled

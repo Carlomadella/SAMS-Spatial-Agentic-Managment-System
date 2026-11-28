@@ -166,6 +166,65 @@ const ctx = (perms: ToolContext["perms"]): ToolContext & { events: unknown[] } =
 };
 
 describe("permissionGate", () => {
+  // Doc «Strumenti degli agenti» 28/11, D1: un workflow gira con i segreti della repo, quindi
+  // scrivere o eliminare un file in .github/workflows/ lo approva sempre una persona.
+  describe("file della CI", () => {
+    const allowWrite = () => ({ ...defaultPermissions(), write: "allow" as const });
+
+    it("con «Scrivere» su Consentito un file in .github/workflows/ chiede lo stesso", async () => {
+      const c = ctx(allowWrite());
+      const p = permissionGate("gh_write_files", { files: [{ path: "src/a.ts", content: "x" }, { path: ".github/workflows/ci.yml", content: "on: push" }] }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")).toMatchObject({ group: "write", groupLabel: "File della CI (.github/workflows)", tool: "gh_write_files" });
+      answerPermission("a", pendingPermission("a")!.id, "once");
+      expect(await p).toBeNull();
+    });
+
+    it("vale anche per gh_write_file, gh_delete_files e i percorsi scritti in modo diverso", async () => {
+      for (const [tool, args] of [
+        ["gh_write_file", { path: "./.GitHub/Workflows/test.yml", content: "x" }],
+        ["gh_delete_files", { paths: [".github/workflows/old.yml"] }],
+      ] as const) {
+        const c = ctx(allowWrite());
+        const p = permissionGate(tool, args, c);
+        await Promise.resolve();
+        expect(pendingPermission("a")?.tool).toBe(tool);
+        answerPermission("a", pendingPermission("a")!.id, "deny");
+        expect(await p).toMatch(/non concesso/);
+      }
+    });
+
+    it("gli altri file con «Scrivere» su Consentito non chiedono", async () => {
+      const c = ctx(allowWrite());
+      expect(await permissionGate("gh_write_file", { path: "docs/github/workflows.md", content: "x" }, c)).toBeNull();
+      expect(pendingPermission("a")).toBeNull();
+    });
+
+    it("«Approva sempre» non lascia passare da solo il prossimo file della CI", async () => {
+      const c = ctx(allowWrite());
+      const p = permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "x" }, c);
+      await Promise.resolve();
+      answerPermission("a", pendingPermission("a")!.id, "always");
+      expect(await p).toBeNull();
+      const q = permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "y" }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")?.tool).toBe("gh_write_file");
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      await q;
+    });
+
+    it("se le scritture vanno comunque in attesa di approvazione non chiede due volte", async () => {
+      const c = { ...ctx(allowWrite()), requireApproval: true };
+      expect(await permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "x" }, c)).toBeNull();
+      expect(pendingPermission("a")).toBeNull();
+    });
+
+    it("con «Scrivere» spento resta spento", async () => {
+      const c = ctx({ ...defaultPermissions(), write: "off" });
+      expect(await permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "x" }, c)).toMatch(/spento/);
+    });
+  });
+
   it("consentito o senza permessi: si procede", async () => {
     expect(await permissionGate("gh_read_file", {}, ctx({ ...defaultPermissions(), read: "allow" }))).toBeNull();
     expect(await permissionGate("gh_read_file", {}, ctx(undefined))).toBeNull();
