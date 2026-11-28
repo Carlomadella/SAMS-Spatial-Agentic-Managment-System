@@ -1936,7 +1936,9 @@ app.get("/api/review", requireRole("viewer"), (_req: Request, res: Response) => 
  * avviato il task: lo approva solo quella persona, o l'owner, come per commenti, coda e
  * permessi. Prima bastava essere editor per spingere sul GitHub di un altro (revisione 28/11).
  */
-const PENDING_FORBIDDEN = "Solo chi ha avviato il task (o l'owner) può confermarlo: il lavoro va sul suo GitHub.";
+/** Agenti per cui una «Chiedi modifiche» sta preparando branch e PR. */
+const changesInFlight = new Set<string>();
+const PENDING_FORBIDDEN ="Solo chi ha avviato il task (o l'owner) può confermarlo: il lavoro va sul suo GitHub.";
 async function mayDecidePending(req: Request, work: { ownerUserId?: string }): Promise<boolean> {
   return canComment({
     perUserGithub: Boolean(githubOAuthConfig()),
@@ -2008,6 +2010,14 @@ app.post("/api/review/:agentId/changes", requireRole("editor"), async (req: Requ
   }
   const actor = (req.body as { actor?: string } | undefined)?.actor;
   const by = await actorOf(req, actor);
+  // Una richiesta alla volta per agente, e solo se è ancora la stessa di prima degli await:
+  // due clic ravvicinati non devono preparare due volte branch e PR. Se GitHub fallisce, il
+  // lavoro resta in attesa e si può riprovare.
+  if (changesInFlight.has(agentId) || getPending(agentId) !== work) {
+    res.status(409).json({ error: "Questa richiesta è già in lavorazione o è già stata decisa." });
+    return;
+  }
+  changesInFlight.add(agentId);
   try {
     const out = await runWithGithub(work.github ?? {}, async () => {
       const baseBranch = githubContext().baseBranch;
@@ -2047,6 +2057,8 @@ ${note}`).catch(() => undefined);
     res.json({ ok: true, task: { title: reviewTaskText(note, out.branch, out.prNumber), branch: out.branch } });
   } catch (err) {
     res.status(502).json({ error: `Non sono riuscito a preparare il branch: ${(err as Error).message}` });
+  } finally {
+    changesInFlight.delete(agentId);
   }
 });
 
@@ -2063,8 +2075,8 @@ app.post("/api/approve/:agentId", requireRole("editor"), async (req: Request, re
     return;
   }
   // Dopo l'await: se nel frattempo un'altra conferma l'ha già presa, non si committa due volte.
-  if (getPending(agentId) !== work) {
-    res.status(409).json({ error: "Questa richiesta è già stata decisa." });
+  if (getPending(agentId) !== work || changesInFlight.has(agentId)) {
+    res.status(409).json({ error: "Questa richiesta è già in lavorazione o è già stata decisa." });
     return;
   }
   clearPending(agentId);
