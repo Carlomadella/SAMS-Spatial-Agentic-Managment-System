@@ -17,7 +17,7 @@ import {
   setPermission,
   type PermissionRequest,
 } from "./permissions";
-import { permissionGate, type ToolContext } from "./agentTools";
+import { isWorkflowPath, permissionGate, type ToolContext } from "./agentTools";
 import { beginRun, endRun, requestCancel, TaskCancelledError } from "./taskRuns";
 
 const req = (agentId = "a", id = "r1"): PermissionRequest => ({ id, agentId, agentName: "Blue", group: "read", groupLabel: "Leggere", tool: "gh_read_file", detail: "gh_read_file: x.ts", since: 1 });
@@ -192,6 +192,20 @@ describe("permissionGate", () => {
         answerPermission("a", pendingPermission("a")!.id, "deny");
         expect(await p).toMatch(/non concesso/);
       }
+    });
+
+    // Revisione di sicurezza 28/11: il commit normalizza il percorso (segmenti vuoti e "."
+    // tolti), quindi questi finiscono davvero in .github/workflows/ e devono chiedere.
+    it("riconosce i percorsi che il commit normalizza in .github/workflows/", () => {
+      for (const p of [".github//workflows/ci.yml", ".github/./workflows/ci.yml", "/./.github/workflows//ci.yml", ".GITHUB/WORKFLOWS/ci.yml", ".github\\workflows\\ci.yml"]) {
+        expect(isWorkflowPath(p), p).toBe(true);
+      }
+      expect(isWorkflowPath(".github/workflows-old/ci.yml")).toBe(false);
+      expect(isWorkflowPath("docs/.github/workflows/ci.yml")).toBe(false);
+    });
+
+    it("un percorso che il commit rifiuterebbe è trattato come file della CI (in dubbio si chiede)", () => {
+      expect(isWorkflowPath(".github/workflows/../ci.yml")).toBe(true);
     });
 
     it("gli altri file con «Scrivere» su Consentito non chiedono", async () => {

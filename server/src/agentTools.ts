@@ -22,6 +22,7 @@ import {
   triggerWorkflow,
   listFiles,
   listFilesRecursive,
+  safeTreePath,
   downloadTarball,
   listIssuesForAgent,
   commentOnIssue,
@@ -819,9 +820,21 @@ async function readManyFiles(paths: string[], ctx: ToolContext): Promise<string>
  * Controllo dei permessi prima di eseguire uno strumento. null = si può procedere;
  * altrimenti il testo da restituire al modello come risultato (azione non eseguita).
  */
-/** Un percorso dentro .github/workflows/ (comunque sia scritto: maiuscole, "./", "/"). */
+/**
+ * Un percorso che finisce in .github/workflows/. Si normalizza come fa il commit
+ * (safeTreePath: segmenti vuoti e "." tolti), così ".github//workflows/x.yml" non passa
+ * come file qualsiasi (revisione di sicurezza 28/11). Le barre rovesciate contano come "/"
+ * per prudenza; un percorso che il commit rifiuterebbe ("..") è trattato come CI: in
+ * dubbio si chiede.
+ */
 export function isWorkflowPath(p: string): boolean {
-  return p.trim().replace(/\\/g, "/").replace(/^(\.\/|\/)+/, "").toLowerCase().startsWith(".github/workflows/");
+  let parts: string[];
+  try {
+    parts = safeTreePath(p.replace(/\\/g, "/")).split("/");
+  } catch {
+    return true;
+  }
+  return parts.length >= 3 && parts[0]!.toLowerCase() === ".github" && parts[1]!.toLowerCase() === "workflows";
 }
 
 /** I percorsi che uno strumento di scrittura vuole toccare. */
