@@ -390,21 +390,21 @@ export function buildToolSpecs(
     {
       name: "web_fetch",
       description:
-        "Scarica il contenuto testuale di una URL (documentazione, API, pagine web) utile per il task. Ritorna fino a 6000 caratteri di testo leggibile.",
+        "Scarica il contenuto testuale di una URL pubblica (deve iniziare con http:// o https://: documentazione, API, pagine web) utile per il task. Ritorna fino a 6000 caratteri di testo leggibile.",
       schema: {
         type: "object",
-        properties: { url: { type: "string", description: "URL da scaricare (deve iniziare con https://)" } },
+        properties: { url: { type: "string", description: "URL da scaricare (deve iniziare con http:// o https://)" } },
         required: ["url"],
       },
     },
     {
       name: "relay_task",
       description:
-        "Delega la continuazione del task a un altro agente SAMS specificando il ruolo (Tester/Revisore/Documentatore/Architetto) o il nome. Chiama done subito dopo.",
+        "Passa la continuazione del task a un altro agente SAMS, indicato per nome (o con il ruolo che gli ha dato l'utente). A parità di scelta va a un compagno della stessa Squadra. Chiama done subito dopo.",
       schema: {
         type: "object",
         properties: {
-          target: { type: "string", description: "Ruolo o nome dell'agente destinatario" },
+          target: { type: "string", description: "Nome dell'agente destinatario (o il ruolo che gli ha dato l'utente)" },
           title: { type: "string", description: "Titolo del task da assegnare" },
           branch: { type: "string", description: "Branch su cui lavorare (vuoto = eredita quello corrente)" },
           context: { type: "string", description: "Contesto o istruzioni aggiuntive per il destinatario" },

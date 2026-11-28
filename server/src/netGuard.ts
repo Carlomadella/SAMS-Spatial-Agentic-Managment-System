@@ -109,7 +109,7 @@ export async function blockedUrlReason(raw: string, resolve: Resolver = defaultR
   } catch {
     return "URL non valida";
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return "URL non valida — deve iniziare con https://";
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "URL non valida — deve iniziare con http:// o https://";
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal")) {
     return "indirizzo interno non consentito";
@@ -176,7 +176,7 @@ export function guardedFetch(raw: string, init: GuardedFetchInit = {}, deps: Gua
       return;
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") {
-      reject(new Error("URL non valida — deve iniziare con https://"));
+      reject(new Error("URL non valida — deve iniziare con http:// o https://"));
       return;
     }
     const host = url.hostname.replace(/^\[|\]$/g, "");
