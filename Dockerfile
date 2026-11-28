@@ -12,7 +12,7 @@ WORKDIR /app
 
 # Install server deps (tsx is a devDep but required to run TypeScript directly)
 COPY server/package*.json ./server/
-RUN cd server && npm install
+RUN cd server && npm ci
 
 # Copy server source and config
 COPY server/src ./server/src
