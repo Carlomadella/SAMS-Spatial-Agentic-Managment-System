@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTaskCommand, parseTaskCommand } from "./chatCommands";
+import { parseTaskCommand } from "./chatCommands";
 
 describe("parseTaskCommand", () => {
   it("non è un comando se non inizia con /task", () => {
@@ -47,13 +47,5 @@ describe("parseTaskCommand", () => {
     const cmd = parseTaskCommand(`/task @${"a".repeat(80)} ${"b".repeat(400)}`);
     expect(cmd?.agent?.length).toBe(40);
     expect(cmd?.title.length).toBe(200);
-  });
-});
-
-describe("isTaskCommand", () => {
-  it("riflette parseTaskCommand", () => {
-    expect(isTaskCommand("/task fai qualcosa")).toBe(true);
-    expect(isTaskCommand("solo un messaggio")).toBe(false);
-    expect(isTaskCommand("/task")).toBe(false);
   });
 });

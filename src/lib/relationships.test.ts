@@ -5,7 +5,6 @@ import {
   bestFriend,
   bumpAffinity,
   pairKey,
-  topPairs,
   type AffinityMap,
 } from "./relationships";
 
@@ -62,15 +61,5 @@ describe("bestFriend", () => {
 
   it("returns null when there is no collaboration", () => {
     expect(bestFriend({}, "a", ["b", "c"])).toBeNull();
-  });
-});
-
-describe("topPairs", () => {
-  it("sorts pairs by score, strongest first", () => {
-    let m: AffinityMap = {};
-    m = bumpAffinity(m, "a", "b", 2);
-    m = bumpAffinity(m, "c", "d", 9);
-    m = bumpAffinity(m, "e", "f", 5);
-    expect(topPairs(m, 2).map((p) => p.score)).toEqual([9, 5]);
   });
 });

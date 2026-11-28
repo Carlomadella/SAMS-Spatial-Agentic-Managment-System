@@ -52,7 +52,6 @@ export interface PlaybookRun {
 const MAX_CONTRIBUTORS = 12;
 
 export const MAX_STAGES = 8;
-export const MAX_PLAYBOOKS = 20;
 const NAME_CAP = 60;
 const GOAL_CAP = 120;
 const TITLE_CAP = 120;
@@ -93,11 +92,6 @@ export function expandStageTitle(stage: Pick<CollabStage, "title">, goal: string
 /** Lo stadio corrente di una run, o `null` se è finita. */
 export function currentStage(run: Pick<PlaybookRun, "stages" | "stageIndex">): CollabStage | null {
   return run.stages[run.stageIndex] ?? null;
-}
-
-/** true quando la run ha superato l'ultimo stadio. */
-export function isRunComplete(run: Pick<PlaybookRun, "stages" | "stageIndex">): boolean {
-  return run.stageIndex >= run.stages.length;
 }
 
 /** Avanzamento 0..1 verso l'ultimo stadio. */

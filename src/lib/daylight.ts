@@ -10,17 +10,6 @@
 // ---------------------------------------------------------------------------
 
 /**
- * Fraction of "daylight" at a given moment: 0 while the sun is below the horizon
- * (night), rising to 1 at solar noon. Mirrors the sun curve the DayNightCycle
- * uses so lamps and sky stay in step.
- */
-export function daynessAt(date: Date): number {
-  const t = (date.getHours() + date.getMinutes() / 60) / 24; // 0..1 across the day
-  const sunY = Math.sin(t * Math.PI * 2 - Math.PI / 2); // -1 midnight … +1 noon
-  return Math.max(0, sunY);
-}
-
-/**
  * Interior-lamp brightness multiplier for a given dayness. Full (1) at night,
  * easing down to `floor` at full daylight. `floor` keeps a faint warmth so the
  * shades never read as dead even at noon.

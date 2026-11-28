@@ -61,16 +61,6 @@ export function keyToAction(key: string): NavAction | null {
   return KEYS[key.toLowerCase()] ?? null;
 }
 
-/** Vero se l'utente sta scrivendo in un campo: lì i tasti non devono muovere la visuale. */
-export function isTypingTarget(el: EventTarget | null): boolean {
-  if (!el || !(el instanceof HTMLElement)) return false;
-  const tag = el.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  if (el.isContentEditable) return true;
-  const ce = el.getAttribute("contenteditable");
-  return ce !== null && ce !== "false";
-}
-
 /**
  * Mouse e touch stile mappe, per `<OrbitControls>`: il sinistro sposta sul pavimento,
  * il destro ruota, la rotella zooma; un dito sposta, due dita zoomano e ruotano.

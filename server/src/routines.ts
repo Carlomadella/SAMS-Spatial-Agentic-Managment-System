@@ -86,16 +86,6 @@ export function isDue(r: Routine, now: number): boolean {
   return now >= scheduled && r.lastRun < scheduled;
 }
 
-/** Prossima esecuzione prevista (epoch ms), per la UI. */
-export function nextRun(r: Routine, now: number): number {
-  if (r.kind === "interval") {
-    const ms = Math.max(1, r.intervalMin) * 60_000;
-    return (r.lastRun || now) + ms;
-  }
-  const today = dailyScheduledMs(now, r.atHour, r.atMin);
-  return now < today ? today : today + 24 * 60 * 60_000;
-}
-
 /** Tutte le routine dovute adesso. */
 export function dueRoutines(routines: Routine[], now: number): Routine[] {
   return routines.filter((r) => isDue(r, now));

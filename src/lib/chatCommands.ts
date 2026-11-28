@@ -46,8 +46,3 @@ export function parseTaskCommand(text: unknown): TaskCommand | null {
   if (!title) return null;
   return { agent, title };
 }
-
-/** Vero se il testo è un comando `/task` azionabile (titolo presente). */
-export function isTaskCommand(text: unknown): boolean {
-  return parseTaskCommand(text) !== null;
-}

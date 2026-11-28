@@ -8,7 +8,6 @@ import * as THREE from "three";
 
 let _wood: THREE.Texture | null = null;
 let _rug: THREE.Texture | null = null;
-let _tile: THREE.Texture | null = null;
 let _grass: THREE.Texture | null = null;
 
 /** Lush mottled lawn for the Commit Garden ground. */
@@ -53,44 +52,6 @@ export function grassTexture(): THREE.Texture {
   tex.repeat.set(14, 14);
   tex.anisotropy = 8;
   _grass = tex;
-  return tex;
-}
-
-/** Classic Habbo-style checkerboard floor tiles with grout lines. */
-export function tileFloorTexture(): THREE.Texture {
-  if (_tile) return _tile;
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const ctx = c.getContext("2d")!;
-
-  // 2x2 tiles → repeats into a checkerboard. Each tile = 128px = 1 world unit.
-  const tile = 128;
-  const tones = ["#e7d6ad", "#dfcb9d"]; // warm sand checker
-  for (let gy = 0; gy < 2; gy++) {
-    for (let gx = 0; gx < 2; gx++) {
-      ctx.fillStyle = tones[(gx + gy) % 2];
-      ctx.fillRect(gx * tile, gy * tile, tile, tile);
-      // soft inner highlight (top-left) for a tiny bit of bevel
-      ctx.fillStyle = "rgba(255,250,235,0.18)";
-      ctx.fillRect(gx * tile + 5, gy * tile + 5, tile - 10, 4);
-      ctx.fillRect(gx * tile + 5, gy * tile + 5, 4, tile - 10);
-    }
-  }
-
-  // grout lines (left + top of every tile → seamless under RepeatWrapping)
-  ctx.fillStyle = "#c7b181";
-  for (const p of [0, tile]) {
-    ctx.fillRect(p, 0, 5, 256); // vertical
-    ctx.fillRect(0, p, 256, 5); // horizontal
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(9, 6); // 18 x 12 world units → 18 x 12 tiles
-  tex.magFilter = THREE.NearestFilter; // crisp pixel edges
-  tex.minFilter = THREE.NearestMipmapNearestFilter;
-  tex.anisotropy = 1;
-  _tile = tex;
   return tex;
 }
 

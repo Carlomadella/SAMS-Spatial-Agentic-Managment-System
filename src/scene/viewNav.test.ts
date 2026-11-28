@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { house } from "../data/world";
-import { clampTarget, followTransition, smoothFactor, isSceneKeyTarget, isTypingTarget, keyToAction, movedBeyond, roomShortcuts } from "./viewNav";
+import { clampTarget, followTransition, smoothFactor, isSceneKeyTarget, keyToAction, movedBeyond, roomShortcuts } from "./viewNav";
 
 const B = { minX: -10, maxX: 10, minZ: -8, maxZ: 8 };
 
@@ -52,21 +52,6 @@ describe("keyToAction", () => {
     expect(keyToAction("0")).toBeNull();
     expect(keyToAction("x")).toBeNull();
     expect(keyToAction("Tab")).toBeNull();
-  });
-});
-
-describe("isTypingTarget", () => {
-  it("riconosce i campi di testo", () => {
-    expect(isTypingTarget(document.createElement("input"))).toBe(true);
-    expect(isTypingTarget(document.createElement("textarea"))).toBe(true);
-    expect(isTypingTarget(document.createElement("select"))).toBe(true);
-    const ed = document.createElement("div");
-    ed.setAttribute("contenteditable", "true");
-    expect(isTypingTarget(ed)).toBe(true);
-  });
-  it("ignora un div normale e l'assenza di bersaglio", () => {
-    expect(isTypingTarget(document.createElement("div"))).toBe(false);
-    expect(isTypingTarget(null)).toBe(false);
   });
 });
 

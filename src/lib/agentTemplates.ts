@@ -213,9 +213,6 @@ export function migrateLegacyRoleRules<T extends Pick<Agent, "role" | "instructi
   });
 }
 
-/** Campi che un template imposta su un agente. */
-export type TemplatePatch = Pick<Agent, "role" | "model" | "instructions" | "presetId">;
-
 /** Applica un template a un agente, restituendo un nuovo agente (puro). */
 export function applyTemplate(agent: Agent, t: AgentTemplate): Agent {
   return { ...agent, role: t.role, model: t.model, instructions: t.instructions, presetId: t.id };
