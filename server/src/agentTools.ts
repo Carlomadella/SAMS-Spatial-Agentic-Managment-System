@@ -825,12 +825,14 @@ async function readManyFiles(paths: string[], ctx: ToolContext): Promise<string>
  * (safeTreePath: segmenti vuoti e "." tolti), così ".github//workflows/x.yml" non passa
  * come file qualsiasi (revisione di sicurezza 28/11). Le barre rovesciate contano come "/"
  * per prudenza; un percorso che il commit rifiuterebbe ("..") è trattato come CI: in
- * dubbio si chiede.
+ * dubbio si chiede. Gli spazi si tolgono ai lati e attorno a ogni segmento (gh_delete_files
+ * fa trim dei percorsi): meglio una richiesta in più che un workflow che sfugge.
  */
 export function isWorkflowPath(p: string): boolean {
   let parts: string[];
   try {
-    parts = safeTreePath(p.replace(/\\/g, "/")).split("/");
+    const spaced = p.replace(/\\/g, "/").split("/").map((s) => s.trim()).join("/");
+    parts = safeTreePath(spaced).split("/");
   } catch {
     return true;
   }

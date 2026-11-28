@@ -204,6 +204,19 @@ describe("permissionGate", () => {
       expect(isWorkflowPath("docs/.github/workflows/ci.yml")).toBe(false);
     });
 
+    // gh_delete_files toglie gli spazi ai percorsi prima di eliminare: la guardia deve vederli uguali.
+    it("riconosce i percorsi con spazi ai lati o attorno ai segmenti", async () => {
+      for (const p of [" .github/workflows/ci.yml", ".github/workflows/ci.yml  ", ".github / workflows /ci.yml"]) {
+        expect(isWorkflowPath(p), JSON.stringify(p)).toBe(true);
+      }
+      const c = ctx({ ...defaultPermissions(), write: "allow" });
+      const g = permissionGate("gh_delete_files", { paths: ["  .github/workflows/ci.yml"] }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")?.tool).toBe("gh_delete_files");
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      expect(await g).toMatch(/non concesso/);
+    });
+
     it("un percorso che il commit rifiuterebbe è trattato come file della CI (in dubbio si chiede)", () => {
       expect(isWorkflowPath(".github/workflows/../ci.yml")).toBe(true);
     });
