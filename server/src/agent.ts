@@ -68,7 +68,7 @@ export function composeSystem(o: {
         `Mergia con gh_merge_pr solo quando tutti i check CI sono verdi (gh_pr_status mostra Mergeable: sì). `
       : `Il repository GitHub non è configurato: non puoi usare strumenti gh_*. `) +
     (o.relayEnabled
-      ? `Se un altro agente deve continuare il lavoro (es: il Revisore revisioni il codice, il Tester scriva i test), usa relay_task specificando il ruolo (Tester/Revisore/Documentatore/Architetto) o nome dell'agente, poi chiama done. `
+      ? `Se un altro agente deve continuare il lavoro (per esempio rivedere il codice o scrivere i test), usa relay_task indicando il nome dell'agente (o il ruolo che gli ha dato l'utente), poi chiama done. `
       : ``) +
     `Usa solo lo strumento pertinente al task (un task "su Notion" usa notion_write, non gli strumenti gh_*). ` +
     `Se non hai lo strumento adatto, spiega il problema e chiama done. Quando hai finito chiama done con un breve riassunto. Non chiedere conferme.`;

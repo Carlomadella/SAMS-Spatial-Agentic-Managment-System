@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { composeSystem } from "./agent";
 
 describe("composeSystem", () => {
+  it("il passaggio di lavoro non propone ruoli fissi: si indica il nome dell'agente", () => {
+    const s = composeSystem({ agentName: "a", notionEnabled: false, repoEnabled: false, relayEnabled: true });
+    expect(s).toContain("relay_task");
+    expect(s).not.toMatch(/Tester|Revisore|Documentatore|Architetto/);
+  });
+
   it("mentions the agent name and both tools when enabled", () => {
     const s = composeSystem({ agentName: "red-agent", notionEnabled: true, repoEnabled: true });
     expect(s).toContain("red-agent");

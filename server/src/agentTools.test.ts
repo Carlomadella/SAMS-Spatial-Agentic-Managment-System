@@ -30,6 +30,20 @@ describe("string helpers", () => {
   });
 });
 
+describe("testi degli strumenti (28/11)", () => {
+  const specs = buildToolSpecs(baseSettings, { repoEnabled: false, notionEnabled: false });
+  const desc = (n: string) => specs.find((t) => t.name === n)?.description ?? "";
+
+  it("relay_task non propone ruoli fissi: si indica il nome dell'agente", () => {
+    expect(desc("relay_task")).not.toMatch(/Tester|Revisore|Documentatore|Architetto/);
+    expect(desc("relay_task")).toMatch(/nome/);
+  });
+
+  it("web_fetch descrive gli indirizzi che il server accetta davvero (http e https)", () => {
+    expect(desc("web_fetch")).toMatch(/http:\/\/ o https:\/\//);
+  });
+});
+
 describe("buildToolSpecs gating", () => {
   it("includes gh_* tools only when repo is enabled", () => {
     const names = buildToolSpecs(baseSettings, { repoEnabled: true, notionEnabled: false }).map((t) => t.name);
