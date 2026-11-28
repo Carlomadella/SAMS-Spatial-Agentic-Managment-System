@@ -23,6 +23,8 @@ import {
   listFiles,
   listFilesRecursive,
   listIssuesForAgent,
+  commentOnIssue,
+  readIssueForAgent,
   listPullRequests,
   pullRequestStatus,
   readFile,
@@ -198,6 +200,27 @@ export function buildToolSpecs(
         schema: {
           type: "object",
           properties: { label: { type: "string", description: "Etichetta da filtrare (facoltativa)" } },
+        },
+      },
+      {
+        name: "gh_read_issue",
+        description: "Leggi una issue con tutta la discussione: titolo, stato, etichette, testo e commenti dei membri del repository.",
+        schema: {
+          type: "object",
+          properties: { issue_number: { type: "number", description: "Numero della issue" } },
+          required: ["issue_number"],
+        },
+      },
+      {
+        name: "gh_comment_issue",
+        description: "Rispondi a una issue con un commento (per esempio: cosa hai trovato, su quale branch hai corretto, cosa resta da fare).",
+        schema: {
+          type: "object",
+          properties: {
+            issue_number: { type: "number", description: "Numero della issue" },
+            body: { type: "string", description: "Testo del commento (markdown supportato)" },
+          },
+          required: ["issue_number", "body"],
         },
       },
       {
@@ -922,6 +945,19 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       const comment = await commentOnPullRequest(prNum, str(args.body));
       result = `Commento pubblicato: ${comment.html_url}`;
       emit({ agentId, agentName, progress, level: "SUCCESS", message: `Commento su PR #${prNum}` });
+    } else if (name === "gh_read_issue") {
+      const num = Number(args.issue_number);
+      if (!Number.isInteger(num) || num <= 0) return "ERRORE: issue_number non valido";
+      result = await readIssueForAgent(num);
+      emit({ agentId, agentName, progress, level: "INFO", message: `Issue #${num} letta` });
+    } else if (name === "gh_comment_issue") {
+      const num = Number(args.issue_number);
+      if (!Number.isInteger(num) || num <= 0) return "ERRORE: issue_number non valido";
+      const body = str(args.body);
+      if (!body.trim()) return "ERRORE: il commento è vuoto";
+      const comment = await commentOnIssue(num, body);
+      result = `Commento pubblicato: ${comment.html_url}`;
+      emit({ agentId, agentName, progress, level: "SUCCESS", message: `Commento su issue #${num}` });
     } else if (name === "gh_pr_status") {
       const prNum = Number(args.pr_number);
       if (!Number.isFinite(prNum)) return "ERRORE: pr_number non valido";
@@ -1131,7 +1167,7 @@ export function concludeWithAnswer(ctx: Pick<ToolContext, "doneSummary" | "finis
  */
 const FINAL_STEP_TOOLS = new Set([
   "done", "relay_task", "remember",
-  "gh_write_file", "gh_write_files", "gh_comment_pr", "gh_create_issue",
+  "gh_write_file", "gh_write_files", "gh_comment_pr", "gh_comment_issue", "gh_create_issue",
   "notion_write", "notion_create_page", "notion_replace_page", "notion_add_row", "notion_update_row",
 ]);
 

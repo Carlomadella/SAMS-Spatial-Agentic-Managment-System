@@ -581,6 +581,9 @@ export async function commentOnPullRequest(prNumber: number, body: string): Prom
   })) as { html_url: string };
 }
 
+/** Commento su una issue: lo stesso endpoint dei commenti alle PR. */
+export const commentOnIssue = commentOnPullRequest;
+
 /** A GitHub issue (not a PR). */
 export interface GithubIssue {
   number: number;
@@ -646,6 +649,43 @@ export async function listIssuesForAgent(label?: string): Promise<string> {
   });
   if (hidden > 0) lines.push(`(${hidden} issue di autori esterni al repository non mostrate)`);
   return lines.join("\n\n");
+}
+
+/** Testo massimo del corpo di una issue letta con gh_read_issue. */
+const ISSUE_READ_BODY_MAX = 4000;
+
+/**
+ * Una issue con la sua discussione, per lo strumento gh_read_issue (doc 28/11, D2.3).
+ * Stessa regola di gh_list_issues e dei commenti delle PR: il testo di autori esterni al
+ * repository non arriva all'agente, che ha strumenti di scrittura.
+ */
+export async function readIssueForAgent(issueNumber: number): Promise<string> {
+  const [issue, commentsRaw] = (await Promise.all([
+    gh(`/issues/${issueNumber}`),
+    gh(`/issues/${issueNumber}/comments?per_page=100`),
+  ])) as [
+    {
+      number: number; title: string; body: string | null; state: string; html_url: string;
+      user?: { login?: string }; author_association?: string; labels: Array<{ name: string }>; pull_request?: unknown;
+    },
+    PrComment[],
+  ];
+  if (issue.pull_request) return `#${issueNumber} è una pull request: usa gh_read_pr.`;
+  const trusted = TRUSTED_ASSOCIATIONS.has(String(issue.author_association ?? ""));
+  const raw = (issue.body ?? "").trim();
+  const body = !trusted
+    ? "(testo non mostrato: la issue è di un autore esterno al repository)"
+    : raw
+      ? raw.length > ISSUE_READ_BODY_MAX ? `${raw.slice(0, ISSUE_READ_BODY_MAX)}… [testo troncato]` : raw
+      : "(nessun testo)";
+  const labels = issue.labels.map((l) => l.name).join(", ");
+  return [
+    `Issue #${issue.number}: ${issue.title}`,
+    `Stato: ${issue.state} | Autore: ${issue.user?.login ?? "?"}${labels ? ` | Etichette: ${labels}` : ""}`,
+    `URL: ${issue.html_url}`,
+    `\nTesto:\n${body}`,
+    `\n${formatPrComments(Array.isArray(commentsRaw) ? commentsRaw : [])}`,
+  ].join("\n");
 }
 
 /** Atomically commit multiple files to an existing branch in one Git commit.

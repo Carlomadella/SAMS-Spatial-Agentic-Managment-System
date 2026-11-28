@@ -155,6 +155,27 @@ describe("executeTool — control tools", () => {
     expect(await executeTool("gh_ci_jobs", { run_id: -1 }, ctx)).toMatch(/ERRORE/);
   });
 
+  // Doc «Strumenti degli agenti» 28/11, D2.3
+  it("gh_read_issue e gh_comment_issue controllano il numero prima di chiamare GitHub", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    const { ctx } = mkCtx();
+    expect(await executeTool("gh_read_issue", { issue_number: "#3" }, ctx)).toBe("ERRORE: issue_number non valido");
+    expect(await executeTool("gh_comment_issue", { issue_number: 0, body: "ok" }, ctx)).toBe("ERRORE: issue_number non valido");
+    expect(await executeTool("gh_comment_issue", { issue_number: 3, body: "  " }, ctx)).toBe("ERRORE: il commento è vuoto");
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("gh_comment_issue pubblica il commento sulla issue", async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ html_url: "https://github.com/o/r/issues/3#c1" }), { status: 201 }));
+    vi.stubGlobal("fetch", f);
+    const { ctx, events } = mkCtx();
+    expect(await executeTool("gh_comment_issue", { issue_number: 3, body: "Corretto nel branch b" }, ctx)).toBe("Commento pubblicato: https://github.com/o/r/issues/3#c1");
+    expect(String(f.mock.calls[0]![0])).toContain("/issues/3/comments");
+    expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ body: "Corretto nel branch b" });
+    expect(events.some((e) => e.message === "Commento su issue #3")).toBe(true);
+  });
+
   it("validates pr_number before hitting the network", async () => {
     const { ctx } = mkCtx();
     expect(await executeTool("gh_read_pr", { pr_number: "#12" }, ctx)).toBe("ERRORE: pr_number non valido");

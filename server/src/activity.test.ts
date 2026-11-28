@@ -48,3 +48,10 @@ describe("ciOutcome", () => {
     expect(ciOutcome("Nessun run della CI", "runs")).toBeNull();
   });
 });
+
+describe("activityForTool — strumenti del 28/11", () => {
+  it("leggere una issue è lettura, rispondere è scrittura", () => {
+    expect(activityForTool("gh_read_issue")).toBe("read");
+    expect(activityForTool("gh_comment_issue")).toBe("write");
+  });
+});
