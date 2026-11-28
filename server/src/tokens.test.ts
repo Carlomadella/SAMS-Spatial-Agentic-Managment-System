@@ -5,7 +5,6 @@ import {
   newToken,
   RESET_TTL_MS,
   tokenExpiry,
-  tokenHashEquals,
   tokenRejection,
   VERIFY_TTL_MS,
   type TokenRecord,
@@ -45,18 +44,6 @@ describe("hashToken", () => {
   it("non lancia su input non stringa (input non fidato dal client)", () => {
     expect(() => hashToken(undefined as unknown as string)).not.toThrow();
     expect(() => hashToken(null as unknown as string)).not.toThrow();
-  });
-});
-
-describe("tokenHashEquals", () => {
-  it("vero solo per hash identici", () => {
-    expect(tokenHashEquals("abc", "abc")).toBe(true);
-    expect(tokenHashEquals("abc", "abd")).toBe(false);
-  });
-
-  it("falso (senza lanciare) per lunghezze diverse", () => {
-    expect(tokenHashEquals("abc", "abcd")).toBe(false);
-    expect(tokenHashEquals("", "x")).toBe(false);
   });
 });
 

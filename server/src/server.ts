@@ -35,10 +35,11 @@ import { sanitizeWorldSim } from "./worldsim";
 import { sanitizeSelection } from "./selections";
 import { claimDriver, DRIVER_TTL, isLeaseHolder, isLeaseValid, releaseDriver, type DriverLease } from "./driver";
 import { createRateLimiter, identityKey } from "./rateLimit";
-import { actorLabel } from "./attribution";
+import { accountActor } from "./attribution";
 import { bearerToken, isAnonymousWhenEnforced, resolveRole, roleAtLeast, rolesEnforced, type Role, type RoleTokens } from "./roles";
 import { randomUUID } from "node:crypto";
 import { StreamTickets } from "./streamTickets";
+import { runAsUser } from "./runOwner";
 import { recoverInterruptedRuns, serverName } from "./interruptedRuns";
 
 /** Chi fa girare i task in questo processo (Render o il PC): vedi interruptedRuns.ts. */
@@ -87,8 +88,9 @@ function roleTokens(): RoleTokens {
  */
 let accountsSeen = false;
 async function accountsExist(): Promise<boolean> {
-  // Gli account non si cancellano: una volta visto il primo, la risposta resta "sì" e si
-  // risparmia una query a ogni richiesta (con MySQL è un viaggio di rete).
+  // Una volta visto il primo account la risposta resta "sì" e si risparmia una query a ogni
+  // richiesta (con MySQL è un viaggio di rete). Anche se poi gli account venissero eliminati
+  // tutti, i ruoli restano attivi fino al riavvio: la via chiusa, voluta.
   if (accountsSeen) return true;
   try {
     accountsSeen = (await countUsers(db())) > 0;
@@ -300,6 +302,14 @@ type UserGithub =
 async function sessionUser(req: Request): Promise<User | null> {
   const provided = bearerToken(req.headers.authorization);
   return provided ? getSessionUser(db(), provided) : null;
+}
+
+/**
+ * Chi agisce, per log, storia dei task e versioni: con una sessione il nome dell'account,
+ * altrimenti quello dichiarato dal client (token statici). Revisione 28/11.
+ */
+async function actorOf(req: Request, declared?: unknown): Promise<string> {
+  return accountActor(await roleOf(req), (await sessionUser(req))?.name, declared);
 }
 
 /**
@@ -826,7 +836,7 @@ app.post("/api/auth/users/reset", requireRole("owner"), async (req: Request, res
   const user = await getUserByEmail(db(), email);
   if (!user) { res.status(404).json({ error: "Utente non trovato" }); return; }
   const link = await issueLink(user, "reset");
-  log.info("Link di reset emesso dall'owner", { email, by: actorLabel(await roleOf(req), (req.body ?? {}).actor) });
+  log.info("Link di reset emesso dall'owner", { email, by: await actorOf(req, (req.body ?? {}).actor) });
   res.json({ link, expiresInMin: Math.round(RESET_TTL_MS / 60_000) });
 });
 
@@ -981,6 +991,8 @@ app.get("/api/public", async (req: Request, res: Response) => {
       board,
       world,
       viewers: clients.size,
+      // Repo e branch solo se la dashboard è protetta dal token: aperta li vedrebbe chiunque.
+      exposeRepo: Boolean(getSettings().readonlyToken),
     }),
   );
 });
@@ -1344,7 +1356,7 @@ app.post("/api/assign", requireRole("editor"), async (req: Request, res: Respons
   const started = await launchTask(body, {
     ug,
     repo: repoDecision.repo,
-    actor: actorLabel(await roleOf(req), body.actor),
+    actor: await actorOf(req, body.actor),
     userId: (await sessionUser(req))?.id ?? "",
   }, now);
   res.json({ ok: true, ...started });
@@ -1439,7 +1451,8 @@ async function launchTask(body: AssignBody, who: Launch, now: number): Promise<{
   const run = () => runner(body, emit);
   const start = () => (envBranch ? runWithGithub({ baseBranch: envBranch }, run) : run());
   const inRepo = () => (repo ? runWithRepo(repo, start) : start());
-  const work = ug.kind === "user" ? runWithGithub(ug.ctx, inRepo) : inRepo();
+  // Tutto il task sa chi l'ha avviato: il lavoro messo in attesa se lo porta dietro.
+  const work = runAsUser(who.userId, () => (ug.kind === "user" ? runWithGithub(ug.ctx, inRepo) : inRepo()));
   // A task finito (bene, male o annullato) l'agente torna libero. then a due rami: un
   // finally() creerebbe una seconda promessa rifiutata, non gestita.
   const finished = () => {
@@ -1632,7 +1645,7 @@ app.post("/api/queue", requireRole("editor"), async (req: Request, res: Response
     res.status(404).json({ error: "Il task da aspettare non esiste (la storia si tiene 30 giorni)." });
     return;
   }
-  const actor = actorLabel(role, body.actor);
+  const actor = accountActor(role, user?.name, body.actor);
   const payload: QueuePayload = {
     role: typeof body.role === "string" ? body.role.slice(0, 64) : undefined,
     instructions: typeof body.instructions === "string" ? body.instructions.slice(0, 4000) : undefined,
@@ -1693,7 +1706,7 @@ app.delete("/api/queue/:id", requireRole("editor"), async (req: Request, res: Re
     res.status(404).json({ error: "Il task non è più in coda." });
     return;
   }
-  log.info("Task tolto dalla coda", { by: actorLabel(await roleOf(req), (req.body ?? {}).actor), task: id });
+  log.info("Task tolto dalla coda", { by: await actorOf(req, (req.body ?? {}).actor), task: id });
   res.json({ ok: true });
   await broadcastQueue();
   void pumpQueue(q.agentId);
@@ -1712,7 +1725,7 @@ app.post("/api/queue/:id/start-anyway", requireRole("editor"), async (req: Reque
     return;
   }
   await clearAfter(db(), id);
-  log.info("Attesa tolta", { by: actorLabel(await roleOf(req), (req.body ?? {}).actor), task: id });
+  log.info("Attesa tolta", { by: await actorOf(req, (req.body ?? {}).actor), task: id });
   res.json({ ok: true });
   await broadcastQueue();
   void pumpQueue(q.agentId);
@@ -1781,7 +1794,7 @@ app.post("/api/tasks/:id/comments", requireRole("editor"), async (req: Request, 
     res.status(403).json({ error: "Solo chi ha avviato il task (o l'owner) può commentarlo: il commento arriva all'agente che lavora col suo GitHub." });
     return;
   }
-  const by = actorLabel(role, (req.body ?? {}).actor);
+  const by = accountActor(role, me?.name, (req.body ?? {}).actor);
   const comment = await addComment(db(), id, by, text);
   log.info("Commento su un task", { task: id, by });
   res.json(comment);
@@ -1811,7 +1824,7 @@ app.post("/api/permissions/:agentId", requireRole("editor"), async (req: Request
     res.status(400).json({ error: "Gruppo o posizione non validi" });
     return;
   }
-  const by = actorLabel(await roleOf(req), actor);
+  const by = await actorOf(req, actor);
   await setPermission(db(), agentId, group, mode, by);
   noteLiveMode(agentId, group, mode); // vale subito anche per il task in corso
   log.info("Permesso cambiato", { agent: agentId, group, mode, by });
@@ -1830,7 +1843,7 @@ app.post("/api/permissions/:agentId/answer", requireRole("editor"), async (req: 
   // legati alla richiesta che la persona ha visto (requestId), non a quella che c'è adesso.
   const role = await roleOf(req);
   const me = await sessionUser(req);
-  const by = actorLabel(role, actor);
+  const by = accountActor(role, me?.name, actor);
   // L'agente lavora col GitHub di chi ha avviato il task: con il GitHub per utente decide
   // solo quella persona (o l'owner), come per i commenti e la coda.
   if (!canComment({ perUserGithub: Boolean(githubOAuthConfig()), isOwner: role === "owner", creatorUserId: runOwners.get(agentId)?.userId ?? "", me: me?.id ?? null })) {
@@ -1861,7 +1874,7 @@ app.get("/api/usage", requireRole("viewer"), async (_req: Request, res: Response
 app.post("/api/usage/cap/:agentId", requireRole("editor"), async (req: Request, res: Response) => {
   const agentId = String(req.params.agentId ?? "").slice(0, 191);
   const cap = sanitizeCap((req.body ?? {}).cap);
-  const by = actorLabel(await roleOf(req), (req.body ?? {}).actor);
+  const by = await actorOf(req, (req.body ?? {}).actor);
   await setAgentCap(db(), agentId, cap, by);
   log.info("Tetto richieste cambiato", { agent: agentId, cap, by });
   res.json({ ok: true, cap });
@@ -1917,6 +1930,23 @@ app.get("/api/review", requireRole("viewer"), (_req: Request, res: Response) => 
   items.sort((a, b) => Number(b.mainGate) - Number(a.mainGate) || a.createdAt - b.createdAt);
   res.json({ items });
 });
+
+/**
+ * Con il GitHub per utente, il lavoro in attesa si committa (o si mergia) col token di chi ha
+ * avviato il task: lo approva solo quella persona, o l'owner, come per commenti, coda e
+ * permessi. Prima bastava essere editor per spingere sul GitHub di un altro (revisione 28/11).
+ */
+/** Agenti per cui una «Chiedi modifiche» sta preparando branch e PR. */
+const changesInFlight = new Set<string>();
+const PENDING_FORBIDDEN ="Solo chi ha avviato il task (o l'owner) può confermarlo: il lavoro va sul suo GitHub.";
+async function mayDecidePending(req: Request, work: { ownerUserId?: string }): Promise<boolean> {
+  return canComment({
+    perUserGithub: Boolean(githubOAuthConfig()),
+    isOwner: (await roleOf(req)) === "owner",
+    creatorUserId: work.ownerUserId ?? "",
+    me: (await sessionUser(req))?.id ?? null,
+  });
+}
 
 /** Tutto su una richiesta: file in attesa, PR (commit, file, CI, commenti) e storia del branch. */
 app.get("/api/review/:agentId", requireRole("editor"), async (req: Request, res: Response) => {
@@ -1974,8 +2004,20 @@ app.post("/api/review/:agentId/changes", requireRole("editor"), async (req: Requ
     res.status(404).json({ error: "Nessuna richiesta in attesa per questo agente" });
     return;
   }
+  if (!(await mayDecidePending(req, work))) {
+    res.status(403).json({ error: PENDING_FORBIDDEN });
+    return;
+  }
   const actor = (req.body as { actor?: string } | undefined)?.actor;
-  const by = actorLabel(await roleOf(req), actor);
+  const by = await actorOf(req, actor);
+  // Una richiesta alla volta per agente, e solo se è ancora la stessa di prima degli await:
+  // due clic ravvicinati non devono preparare due volte branch e PR. Se GitHub fallisce, il
+  // lavoro resta in attesa e si può riprovare.
+  if (changesInFlight.has(agentId) || getPending(agentId) !== work) {
+    res.status(409).json({ error: "Questa richiesta è già in lavorazione o è già stata decisa." });
+    return;
+  }
+  changesInFlight.add(agentId);
   try {
     const out = await runWithGithub(work.github ?? {}, async () => {
       const baseBranch = githubContext().baseBranch;
@@ -2015,6 +2057,8 @@ ${note}`).catch(() => undefined);
     res.json({ ok: true, task: { title: reviewTaskText(note, out.branch, out.prNumber), branch: out.branch } });
   } catch (err) {
     res.status(502).json({ error: `Non sono riuscito a preparare il branch: ${(err as Error).message}` });
+  } finally {
+    changesInFlight.delete(agentId);
   }
 });
 
@@ -2026,11 +2070,20 @@ app.post("/api/approve/:agentId", requireRole("editor"), async (req: Request, re
     res.status(404).json({ error: "Nessun file in attesa per questo agente" });
     return;
   }
+  if (!(await mayDecidePending(req, work))) {
+    res.status(403).json({ error: PENDING_FORBIDDEN });
+    return;
+  }
+  // Dopo l'await: se nel frattempo un'altra conferma l'ha già presa, non si committa due volte.
+  if (getPending(agentId) !== work || changesInFlight.has(agentId)) {
+    res.status(409).json({ error: "Questa richiesta è già in lavorazione o è già stata decisa." });
+    return;
+  }
   clearPending(agentId);
   res.json({ ok: true }); // respond immediately; commit happens in background
 
   const actor = (req.body as { actor?: string } | undefined)?.actor;
-  log.info("Modifiche approvate", { by: actorLabel(await roleOf(req), actor), agent: work.agentName, title: work.title });
+  log.info("Modifiche approvate", { by: await actorOf(req, actor), agent: work.agentName, title: work.title });
 
   const s = getSettings();
   const agentName = work.agentName;
@@ -2095,8 +2148,10 @@ app.post("/api/approve/:agentId", requireRole("editor"), async (req: Request, re
 app.post("/api/cancel/:agentId", requireRole("editor"), async (req: Request, res: Response) => {
   const agentId = req.params.agentId as string;
   const actor = (req.body as { actor?: string } | undefined)?.actor;
-  const by = actorLabel(await roleOf(req), actor);
-  if (!requestCancel(agentId, typeof actor === "string" && actor.trim() ? actor.trim().slice(0, 40) : by)) {
+  const by = await actorOf(req, actor);
+  // Il nome mostrato in "annullato da": quello dell'account, se c'è una sessione.
+  const name = (await sessionUser(req))?.name || (typeof actor === "string" ? actor.trim().slice(0, 40) : "");
+  if (!requestCancel(agentId, name || by)) {
     res.status(404).json({ error: "Questo agente non ha un task in corso sul server." });
     return;
   }
@@ -2109,7 +2164,7 @@ app.post("/api/cancel/:agentId", requireRole("editor"), async (req: Request, res
 app.post("/api/reject/:agentId", requireRole("editor"), async (req: Request, res: Response) => {
   const agentId = req.params.agentId as string;
   const actor = (req.body as { actor?: string } | undefined)?.actor;
-  log.info("Modifiche rifiutate", { by: actorLabel(await roleOf(req), actor), agent: agentId });
+  log.info("Modifiche rifiutate", { by: await actorOf(req, actor), agent: agentId });
   const gated = isMainGate(getPending(agentId));
   clearPending(agentId);
   broadcast({
@@ -2128,7 +2183,7 @@ app.get("/api/sim/status", requireRole("viewer"), async (_req: Request, res: Res
 app.post("/api/sim/start", requireRole("editor"), async (req: Request, res: Response) => {
   const label =
     typeof req.body?.label === "string" && req.body.label.trim()
-      ? req.body.label.trim()
+      ? req.body.label.trim().slice(0, 50) // le etichette di GitHub arrivano a 50 caratteri
       : "sams";
   startSim(label);
   broadcast({ agentId: "sim", agentName: "sim", level: "INFO", message: `🟢 Live Sim avviata · label: ${label}` });
@@ -2242,7 +2297,7 @@ app.post("/api/world", requireRole("editor"), async (req: Request, res: Response
   const allowDelete = (await roleOf(req)) === "owner";
   try {
     // Chi scrive: finisce nelle versioni della configurazione degli agenti (idea 6).
-    const by = actorLabel(await roleOf(req), body.actor);
+    const by = await actorOf(req, body.actor);
     await worldLock.run(() => saveWorldCas(res, agents, baseVersion, allowDelete, by));
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
@@ -2322,7 +2377,7 @@ app.post("/api/agents/:id/versions/:n/restore", requireRole("editor"), async (re
     res.status(404).json({ error: "Versione non trovata" });
     return;
   }
-  const by = actorLabel(await roleOf(req), (req.body ?? {}).actor);
+  const by = await actorOf(req, (req.body ?? {}).actor);
   try {
     const result = await worldLock.run(async () => {
       const all = (await loadWorldSnapshot(db())).agents;
@@ -2372,7 +2427,9 @@ app.post("/api/chat", requireRole("editor"), async (req: Request, res: Response)
     res.status(429).json({ error: `Troppi messaggi — riprova tra ${wait}s`, retryAfterSec: wait });
     return;
   }
-  const msg: ChatMessage = { id: randomUUID(), author: input.author, text: input.text, ts: Date.now() };
+  // Con una sessione l'autore è l'account: il nome scritto dal client si poteva cambiare.
+  const account = await sessionUser(req);
+  const msg: ChatMessage = { id: randomUUID(), author: account?.name.slice(0, 40) || input.author, text: input.text, ts: Date.now() };
   try {
     await insertChatMessage(db(), msg);
     recordChatMessage();
@@ -2692,6 +2749,11 @@ if (process.env.NODE_ENV === "production") {
   const __dir = dirname(fileURLToPath(import.meta.url));
   const publicDir = join(__dir, "../../dist");
   app.use(express.static(publicDir));
+  // Un indirizzo /api/ che non esiste risponde 404 in JSON, non con la pagina dell'app
+  // (prima un client che sbagliava rotta riceveva HTML con 200 e falliva il parse).
+  app.use("/api", (_req: Request, res: Response) => {
+    res.status(404).json({ error: "Rotta API inesistente" });
+  });
   app.use((_req: Request, res: Response) => {
     res.sendFile(join(publicDir, "index.html"));
   });

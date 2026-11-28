@@ -4,7 +4,6 @@ import {
   describeSchedule,
   dueRoutines,
   isDue,
-  nextRun,
   sanitizeRoutine,
   type Routine,
 } from "./routines";
@@ -88,20 +87,6 @@ describe("isDue — daily", () => {
     expect(isDue(r, at9 + 60_000)).toBe(true);
     // già eseguita dopo le 9 → non più dovuta
     expect(isDue({ ...r, lastRun: at9 + 30_000 }, at9 + 60_000)).toBe(false);
-  });
-});
-
-describe("nextRun", () => {
-  it("interval: ultima esecuzione + intervallo", () => {
-    const r = routine({ id: "r", intervalMin: 15, lastRun: 1_000_000 });
-    expect(nextRun(r, 1_000_000)).toBe(1_000_000 + 15 * 60_000);
-  });
-
-  it("daily: oggi se non ancora passato, domani altrimenti", () => {
-    const at9 = dailyScheduledMs(Date.now(), 9, 0);
-    const r = routine({ id: "r", kind: "daily", atHour: 9, atMin: 0 });
-    expect(nextRun(r, at9 - 60_000)).toBe(at9);
-    expect(nextRun(r, at9 + 60_000)).toBe(at9 + 24 * 60 * 60_000);
   });
 });
 

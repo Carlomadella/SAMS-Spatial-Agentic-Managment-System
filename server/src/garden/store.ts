@@ -95,11 +95,6 @@ export async function initGardenStore(): Promise<string> {
   return "database SAMS";
 }
 
-/** Per i test: sostituisce lo store attivo. */
-export function setGardenStore(s: GardenStore): void {
-  store = s;
-}
-
 export function getStore(): GardenStore {
   return store;
 }

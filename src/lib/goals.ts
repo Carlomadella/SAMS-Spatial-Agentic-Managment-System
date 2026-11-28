@@ -23,10 +23,6 @@ export function goalProgress(g: Pick<Goal, "completed" | "milestone">): number {
   return Math.min(1, g.completed / g.milestone);
 }
 
-export function isGoalComplete(g: Pick<Goal, "completed" | "milestone">): boolean {
-  return g.completed >= g.milestone;
-}
-
 /** L'obiettivo attivo (non concluso) di un agente, o null. Il più vecchio prima. */
 export function activeGoal(goals: Goal[], agentId: string): Goal | null {
   return goals.find((g) => g.agentId === agentId && !g.done) ?? null;
@@ -41,9 +37,4 @@ export function advanceGoal(goals: Goal[], agentId: string, by = 1): Goal[] {
     const completed = g.completed + by;
     return { ...g, completed, done: completed >= g.milestone };
   });
-}
-
-/** Riepilogo breve, es. "2/5 — Rifattorizza il modulo auth". */
-export function goalSummary(g: Goal): string {
-  return `${Math.min(g.completed, g.milestone)}/${g.milestone} — ${g.title}`;
 }

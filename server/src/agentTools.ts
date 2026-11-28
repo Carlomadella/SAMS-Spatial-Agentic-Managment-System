@@ -7,7 +7,7 @@
  */
 import { parseTextToolCalls } from "./textToolCalls";
 import { activityForTool, ciOutcome } from "./activity";
-import type { Settings } from "./config";
+import { getSettings, type Settings } from "./config";
 import { callMcpTool, describeMcpServers, parseMcpServers } from "./mcp";
 import {
   commentOnPullRequest,
@@ -44,6 +44,7 @@ import {
   updateDatabaseRow,
 } from "./notion";
 import { setPending } from "./pendingBuffer";
+import { currentRunUser } from "./runOwner";
 import { HttpError } from "./http";
 import { blockedUrlReason, guardedFetch } from "./netGuard";
 import { db, listMemory, logTask, setMemory } from "./db";
@@ -550,11 +551,25 @@ export interface ToolContext {
 }
 
 /**
+ * I branch su cui un agente non scrive mai da solo: la base del task (repo dell'utente o
+ * ambiente), la base del server e i branch degli ambienti Dev/Staging/Prod. Revisione 28/11:
+ * il branch di un relay lo sceglie l'agente, e prima un relay su "staging" o sulla base del
+ * server (con un ambiente diverso attivo) scriveva lì senza passare da una persona.
+ */
+export function protectedBranches(
+  s: Pick<Settings, "baseBranch" | "devBranch" | "stagingBranch" | "prodBranch">,
+  serverBase: string,
+): string[] {
+  return [...new Set([s.baseBranch, serverBase, s.devBranch, s.stagingBranch, s.prodBranch].filter(Boolean))];
+}
+
+/**
  * Un agente non tocca MAI il branch principale (scelta dell'utente del 21/11): se il task
- * lavora proprio lì, le scritture restano in attesa e le porta su una persona.
+ * lavora proprio lì, o su un altro branch protetto, le scritture restano in attesa e le
+ * porta su una persona.
  */
 export function onMainBranch(ctx: Pick<ToolContext, "branch" | "s">): boolean {
-  return !ctx.branch || ctx.branch === ctx.s.baseBranch;
+  return !ctx.branch || protectedBranches(ctx.s, getSettings().baseBranch).includes(ctx.branch);
 }
 
 /** Le scritture vanno messe in attesa invece che committate. */
@@ -1042,12 +1057,12 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       emit({ agentId, agentName, progress, level: "INFO", message: `PR elencate` });
     } else if (name === "gh_read_pr") {
       const prNum = Number(args.pr_number);
-      if (!Number.isFinite(prNum)) return "ERRORE: pr_number non valido";
+      if (!Number.isInteger(prNum) || prNum <= 0) return "ERRORE: pr_number non valido";
       result = await readPullRequest(prNum);
       emit({ agentId, agentName, progress, level: "INFO", message: `PR #${prNum} letta` });
     } else if (name === "gh_comment_pr") {
       const prNum = Number(args.pr_number);
-      if (!Number.isFinite(prNum)) return "ERRORE: pr_number non valido";
+      if (!Number.isInteger(prNum) || prNum <= 0) return "ERRORE: pr_number non valido";
       const comment = await commentOnPullRequest(prNum, str(args.body));
       result = `Commento pubblicato: ${comment.html_url}`;
       emit({ agentId, agentName, progress, level: "SUCCESS", message: `Commento su PR #${prNum}` });
@@ -1066,12 +1081,12 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       emit({ agentId, agentName, progress, level: "SUCCESS", message: `Commento su issue #${num}` });
     } else if (name === "gh_pr_status") {
       const prNum = Number(args.pr_number);
-      if (!Number.isFinite(prNum)) return "ERRORE: pr_number non valido";
+      if (!Number.isInteger(prNum) || prNum <= 0) return "ERRORE: pr_number non valido";
       result = await pullRequestStatus(prNum);
       emit({ agentId, agentName, progress, level: "INFO", message: `Stato PR #${prNum}` });
     } else if (name === "gh_merge_pr") {
       const prNum = Number(args.pr_number);
-      if (!Number.isFinite(prNum)) return "ERRORE: pr_number non valido";
+      if (!Number.isInteger(prNum) || prNum <= 0) return "ERRORE: pr_number non valido";
       // Un agente non mergia MAI da solo (scelta dell'utente del 21/11; prima solo con
       // "Richiedi approvazione", revisione di sicurezza 20/11): il merge resta in attesa e,
       // a fine task, l'agente va nella sala d'attesa finché una persona non conferma.
@@ -1111,7 +1126,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
           branch: ctx.branch,
           baseBranch: githubContext().baseBranch,
           mustStage: mustStage(ctx),
-          protectedBranches: [ctx.s.baseBranch, ctx.s.devBranch, ctx.s.stagingBranch, ctx.s.prodBranch],
+          protectedBranches: protectedBranches(ctx.s, getSettings().baseBranch),
         });
         if (decision.kind === "refuse") {
           result = `NON AVVIATO: ${decision.reason} Non riprovare con un altro ref; se servono i test, scrivilo nel riassunto.`;
@@ -1430,6 +1445,7 @@ async function awaitPerson(ctx: ToolContext, totalTokens: number): Promise<void>
   const toMain = onMainBranch(ctx) && ctx.stagedFiles.length > 0;
   setPending(agentId, {
     branch: ctx.branch, title: ctx.title, agentName, files: ctx.stagedFiles, github: githubContext(),
+    ownerUserId: currentRunUser(),
     ...(toMain ? { toMain: true } : {}),
     ...(ctx.mergeRequest ? { merge: ctx.mergeRequest } : {}),
     ...(ctx.workflowRequest ? { workflow: ctx.workflowRequest } : {}),

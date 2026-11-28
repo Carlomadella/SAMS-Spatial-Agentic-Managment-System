@@ -54,14 +54,3 @@ export function bestFriend(
   }
   return best;
 }
-
-/** Le coppie con più affinità, dalla più forte (per una eventuale vista). */
-export function topPairs(map: AffinityMap, limit = 5): { a: string; b: string; score: number }[] {
-  return Object.entries(map)
-    .map(([k, score]) => {
-      const [a, b] = k.split("|");
-      return { a, b, score };
-    })
-    .sort((x, y) => y.score - x.score || pairKey(x.a, x.b).localeCompare(pairKey(y.a, y.b)))
-    .slice(0, limit);
-}

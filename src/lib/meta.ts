@@ -1,4 +1,4 @@
-import type { AgentColor, AgentStatus, LogLevel } from "../types";
+import type { AgentStatus, LogLevel } from "../types";
 
 export const STATUS_META: Record<
   AgentStatus,
@@ -25,23 +25,4 @@ export const LEVEL_META: Record<LogLevel, { text: string; label: string; badge: 
   WARN: { text: "text-slate-300", label: "WARN", badge: "bg-slate-500/10 text-slate-300 ring-slate-400/20" },
   ERROR: { text: "text-rose-300", label: "ERROR", badge: "bg-rose-500/10 text-rose-300 ring-rose-400/20" },
   IDLE: { text: "text-slate-400", label: "IDLE", badge: "bg-slate-500/10 text-slate-400 ring-slate-400/20" },
-};
-
-/** Tailwind text/bg helpers for an agent color (the dot in lists, etc.). */
-export const AGENT_DOT: Record<AgentColor, string> = {
-  blue: "bg-agent-blue",
-  green: "bg-agent-green",
-  orange: "bg-agent-orange",
-  purple: "bg-agent-purple",
-  red: "bg-agent-red",
-  yellow: "bg-agent-yellow",
-};
-
-export const AGENT_TEXT: Record<AgentColor, string> = {
-  blue: "text-agent-blue",
-  green: "text-agent-green",
-  orange: "text-agent-orange",
-  purple: "text-agent-purple",
-  red: "text-agent-red",
-  yellow: "text-agent-yellow",
 };

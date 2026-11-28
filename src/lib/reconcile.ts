@@ -14,32 +14,6 @@ import { AGENT_COLORS, type Agent, type AgentColor, type AgentStatus, type Vec2 
 import { clampToRoom, SPAWN_POINT } from "../data/world";
 import { canonicalRole } from "./agentRoles";
 
-export type SyncDirection = "in-sync" | "behind" | "ahead";
-
-/**
- * Confronta la versione base che il client conosce con quella autorevole del server.
- * - `behind`  → il server è avanti: un altro scrittore ha aggiornato; adotta la remota.
- * - `ahead`   → il client ha una base più alta del server (raro: reset del server);
- *               riallinea comunque alla remota per non divergere.
- * - `in-sync` → nulla da fare.
- */
-export function compareVersion(localBase: number, remoteVersion: number): SyncDirection {
-  if (remoteVersion > localBase) return "behind";
-  if (remoteVersion < localBase) return "ahead";
-  return "in-sync";
-}
-
-/**
- * Prossima `baseVersion` da tenere dopo un esito di push:
- * - 200 → il server ha salvato e restituito la sua nuova versione;
- * - 409 → conflitto, il server ha restituito la versione corrente (più alta).
- * In entrambi i casi ci si allinea alla versione più recente vista, così la POST
- * successiva è CAS-fresca. Mai indietreggiare (monotòna).
- */
-export function nextBase(prevBase: number, serverVersion: number): number {
-  return Math.max(prevBase, serverVersion);
-}
-
 // --- Scrittura autorevole verso lo store (Roadmap 4, frontiera #1) ---------
 //
 // Finora il 409 riallineava solo la *versione*; lo stato remoto non veniva mai

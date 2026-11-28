@@ -12,7 +12,7 @@
 //  2. **Monouso davvero**: `used_at` viene marcato al consumo, e un token già usato è
 //     inservibile anche se non è ancora scaduto.
 
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 /** Durata di un link di reset password: corto, è una finestra d'attacco. */
 export const RESET_TTL_MS = 60 * 60 * 1000; // 1 ora
@@ -36,17 +36,6 @@ export function newToken(): string {
 /** Hash del token per il salvataggio a riposo (vedi nota 1 in testa al file). */
 export function hashToken(token: string): string {
   return createHash("sha256").update(String(token ?? "")).digest("hex");
-}
-
-/**
- * Confronto a tempo costante tra due hash di token. Non protegge da un attacco
- * pratico (il lookup è per chiave primaria), ma evita di introdurre un confronto
- * dipendente dal contenuto su un segreto — coerente con `verifyPassword`.
- */
-export function tokenHashEquals(a: string, b: string): boolean {
-  const x = Buffer.from(String(a ?? ""), "utf8");
-  const y = Buffer.from(String(b ?? ""), "utf8");
-  return x.length === y.length && timingSafeEqual(x, y);
 }
 
 /** Istante di scadenza a partire da adesso. */

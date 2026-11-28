@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeGoal, advanceGoal, goalProgress, goalSummary, isGoalComplete, type Goal } from "./goals";
+import { activeGoal, advanceGoal, goalProgress, type Goal } from "./goals";
 
 function goal(over: Partial<Goal> & { id: string; agentId: string }): Goal {
   return {
@@ -23,13 +23,6 @@ describe("goalProgress", () => {
 
   it("treats a non-positive milestone as complete", () => {
     expect(goalProgress({ completed: 0, milestone: 0 })).toBe(1);
-  });
-});
-
-describe("isGoalComplete", () => {
-  it("is true at or past the milestone", () => {
-    expect(isGoalComplete({ completed: 2, milestone: 3 })).toBe(false);
-    expect(isGoalComplete({ completed: 3, milestone: 3 })).toBe(true);
   });
 });
 
@@ -64,11 +57,5 @@ describe("advanceGoal", () => {
     const goals = [goal({ id: "g1", agentId: "a" }), goal({ id: "g2", agentId: "b" })];
     const next = advanceGoal(goals, "a");
     expect(next.find((g) => g.id === "g2")!.completed).toBe(0);
-  });
-});
-
-describe("goalSummary", () => {
-  it("shows capped progress and title", () => {
-    expect(goalSummary(goal({ id: "g", agentId: "a", completed: 5, milestone: 3, title: "X" }))).toBe("3/3 — X");
   });
 });

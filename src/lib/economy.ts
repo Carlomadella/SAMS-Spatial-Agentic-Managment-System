@@ -28,19 +28,6 @@ export function balanceOf(wallets: Wallets, agentId: string): number {
   return wallets[agentId] ?? 0;
 }
 
-export interface WealthRow {
-  agentId: string;
-  name: string;
-  coins: number;
-}
-
-/** Classifica di ricchezza, dal più ricco. A parità, ordine alfabetico stabile. */
-export function wealthRanking(wallets: Wallets, agents: { id: string; name: string }[]): WealthRow[] {
-  return agents
-    .map((a) => ({ agentId: a.id, name: a.name, coins: balanceOf(wallets, a.id) }))
-    .sort((x, y) => y.coins - x.coins || x.name.localeCompare(y.name));
-}
-
 /** Formatta un saldo compatto (1200 → "1.2k"). */
 export function formatCoins(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;

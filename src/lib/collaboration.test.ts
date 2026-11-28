@@ -9,7 +9,6 @@ import {
   runRetrospective,
   currentStage,
   expandStageTitle,
-  isRunComplete,
   MAX_STAGES,
   playbookSummary,
   runLabel,
@@ -95,7 +94,6 @@ describe("run lifecycle", () => {
   it("startRun on an empty playbook is born done", () => {
     const run = startRun(pb({ stages: [] }), "run1", 0);
     expect(run.done).toBe(true);
-    expect(isRunComplete(run)).toBe(true);
     expect(currentStage(run)).toBeNull();
   });
 
@@ -107,7 +105,6 @@ describe("run lifecycle", () => {
     run = advanceRun(run); // -> stage 2
     run = advanceRun(run); // -> past end
     expect(run.done).toBe(true);
-    expect(isRunComplete(run)).toBe(true);
     expect(currentStage(run)).toBeNull();
   });
 

@@ -6,7 +6,6 @@ import {
   COIN_RESULT_BONUS,
   earnCoins,
   formatCoins,
-  wealthRanking,
   type Wallets,
 } from "./economy";
 
@@ -37,18 +36,6 @@ describe("balanceOf", () => {
   it("defaults to 0", () => {
     expect(balanceOf({ a: 30 }, "a")).toBe(30);
     expect(balanceOf({}, "z")).toBe(0);
-  });
-});
-
-describe("wealthRanking", () => {
-  it("ranks by coins, then name", () => {
-    const wallets: Wallets = { a: 50, b: 50, c: 100 };
-    const agents = [
-      { id: "a", name: "zoe" },
-      { id: "b", name: "ada" },
-      { id: "c", name: "max" },
-    ];
-    expect(wealthRanking(wallets, agents).map((r) => r.name)).toEqual(["max", "ada", "zoe"]);
   });
 });
 

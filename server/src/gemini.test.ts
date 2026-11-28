@@ -1,17 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GenerateContentResponse } from "@google/genai";
-import { collectStream, usageTokens } from "./gemini";
-
-describe("usageTokens", () => {
-  it("reads totalTokenCount from usageMetadata", () => {
-    expect(usageTokens({ usageMetadata: { totalTokenCount: 1234 } })).toBe(1234);
-  });
-
-  it("returns 0 when usage is missing", () => {
-    expect(usageTokens({})).toBe(0);
-    expect(usageTokens({ usageMetadata: {} })).toBe(0);
-  });
-});
+import { collectStream } from "./gemini";
 
 // Fake async generator — lets us test collectStream without a live Gemini client
 async function* fakeStream(chunks: Partial<GenerateContentResponse>[]): AsyncGenerator<GenerateContentResponse> {

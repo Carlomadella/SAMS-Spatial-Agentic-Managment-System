@@ -78,19 +78,25 @@ export interface PublicSnapshotInput {
   board: PublicGardenLike[];
   world?: PublicWorldLike;
   viewers?: number;
+  /**
+   * Mostra repo e branch base. Solo se la dashboard è protetta dal token di sola lettura:
+   * aperta, li vedrebbe chiunque, mentre /api/status li nasconde a chi non è entrato
+   * (revisione 28/11).
+   */
+  exposeRepo?: boolean;
   now?: number;
 }
 
 /** Compone lo snapshot read-only. Nessun segreto, nessuna azione mutante. */
-export function buildPublicSnapshot({ status, metrics, board, world, viewers, now = Date.now() }: PublicSnapshotInput): PublicSnapshot {
+export function buildPublicSnapshot({ status, metrics, board, world, viewers, exposeRepo = false, now = Date.now() }: PublicSnapshotInput): PublicSnapshot {
   const lifetime = metrics.lifetime ?? { total: 0, completed: 0, tokens: 0 };
   return {
     generatedAt: now,
     runtime: {
       provider: status.provider,
       ready: status.ready,
-      repo: status.repo,
-      baseBranch: status.baseBranch,
+      repo: exposeRepo ? status.repo : "",
+      baseBranch: exposeRepo ? status.baseBranch : "",
       model: status.model,
     },
     metrics: {
