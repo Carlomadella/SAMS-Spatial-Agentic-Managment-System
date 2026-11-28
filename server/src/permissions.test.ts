@@ -17,7 +17,7 @@ import {
   setPermission,
   type PermissionRequest,
 } from "./permissions";
-import { permissionGate, type ToolContext } from "./agentTools";
+import { isWorkflowPath, permissionGate, type ToolContext } from "./agentTools";
 import { beginRun, endRun, requestCancel, TaskCancelledError } from "./taskRuns";
 
 const req = (agentId = "a", id = "r1"): PermissionRequest => ({ id, agentId, agentName: "Blue", group: "read", groupLabel: "Leggere", tool: "gh_read_file", detail: "gh_read_file: x.ts", since: 1 });
@@ -166,6 +166,92 @@ const ctx = (perms: ToolContext["perms"]): ToolContext & { events: unknown[] } =
 };
 
 describe("permissionGate", () => {
+  // Doc «Strumenti degli agenti» 28/11, D1: un workflow gira con i segreti della repo, quindi
+  // scrivere o eliminare un file in .github/workflows/ lo approva sempre una persona.
+  describe("file della CI", () => {
+    const allowWrite = () => ({ ...defaultPermissions(), write: "allow" as const });
+
+    it("con «Scrivere» su Consentito un file in .github/workflows/ chiede lo stesso", async () => {
+      const c = ctx(allowWrite());
+      const p = permissionGate("gh_write_files", { files: [{ path: "src/a.ts", content: "x" }, { path: ".github/workflows/ci.yml", content: "on: push" }] }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")).toMatchObject({ group: "write", groupLabel: "File della CI (.github/workflows)", tool: "gh_write_files" });
+      answerPermission("a", pendingPermission("a")!.id, "once");
+      expect(await p).toBeNull();
+    });
+
+    it("vale anche per gh_write_file, gh_delete_files e i percorsi scritti in modo diverso", async () => {
+      for (const [tool, args] of [
+        ["gh_write_file", { path: "./.GitHub/Workflows/test.yml", content: "x" }],
+        ["gh_delete_files", { paths: [".github/workflows/old.yml"] }],
+      ] as const) {
+        const c = ctx(allowWrite());
+        const p = permissionGate(tool, args, c);
+        await Promise.resolve();
+        expect(pendingPermission("a")?.tool).toBe(tool);
+        answerPermission("a", pendingPermission("a")!.id, "deny");
+        expect(await p).toMatch(/non concesso/);
+      }
+    });
+
+    // Revisione di sicurezza 28/11: il commit normalizza il percorso (segmenti vuoti e "."
+    // tolti), quindi questi finiscono davvero in .github/workflows/ e devono chiedere.
+    it("riconosce i percorsi che il commit normalizza in .github/workflows/", () => {
+      for (const p of [".github//workflows/ci.yml", ".github/./workflows/ci.yml", "/./.github/workflows//ci.yml", ".GITHUB/WORKFLOWS/ci.yml", ".github\\workflows\\ci.yml"]) {
+        expect(isWorkflowPath(p), p).toBe(true);
+      }
+      expect(isWorkflowPath(".github/workflows-old/ci.yml")).toBe(false);
+      expect(isWorkflowPath("docs/.github/workflows/ci.yml")).toBe(false);
+    });
+
+    // gh_delete_files toglie gli spazi ai percorsi prima di eliminare: la guardia deve vederli uguali.
+    it("riconosce i percorsi con spazi ai lati o attorno ai segmenti", async () => {
+      for (const p of [" .github/workflows/ci.yml", ".github/workflows/ci.yml  ", ".github / workflows /ci.yml"]) {
+        expect(isWorkflowPath(p), JSON.stringify(p)).toBe(true);
+      }
+      const c = ctx({ ...defaultPermissions(), write: "allow" });
+      const g = permissionGate("gh_delete_files", { paths: ["  .github/workflows/ci.yml"] }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")?.tool).toBe("gh_delete_files");
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      expect(await g).toMatch(/non concesso/);
+    });
+
+    it("un percorso che il commit rifiuterebbe è trattato come file della CI (in dubbio si chiede)", () => {
+      expect(isWorkflowPath(".github/workflows/../ci.yml")).toBe(true);
+    });
+
+    it("gli altri file con «Scrivere» su Consentito non chiedono", async () => {
+      const c = ctx(allowWrite());
+      expect(await permissionGate("gh_write_file", { path: "docs/github/workflows.md", content: "x" }, c)).toBeNull();
+      expect(pendingPermission("a")).toBeNull();
+    });
+
+    it("«Approva sempre» non lascia passare da solo il prossimo file della CI", async () => {
+      const c = ctx(allowWrite());
+      const p = permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "x" }, c);
+      await Promise.resolve();
+      answerPermission("a", pendingPermission("a")!.id, "always");
+      expect(await p).toBeNull();
+      const q = permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "y" }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")?.tool).toBe("gh_write_file");
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      await q;
+    });
+
+    it("se le scritture vanno comunque in attesa di approvazione non chiede due volte", async () => {
+      const c = { ...ctx(allowWrite()), requireApproval: true };
+      expect(await permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "x" }, c)).toBeNull();
+      expect(pendingPermission("a")).toBeNull();
+    });
+
+    it("con «Scrivere» spento resta spento", async () => {
+      const c = ctx({ ...defaultPermissions(), write: "off" });
+      expect(await permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "x" }, c)).toMatch(/spento/);
+    });
+  });
+
   it("consentito o senza permessi: si procede", async () => {
     expect(await permissionGate("gh_read_file", {}, ctx({ ...defaultPermissions(), read: "allow" }))).toBeNull();
     expect(await permissionGate("gh_read_file", {}, ctx(undefined))).toBeNull();

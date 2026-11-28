@@ -92,8 +92,23 @@ export function safeTreePath(filePath: string): string {
   return pathParts(filePath).join("/");
 }
 
+/** Cosa fare quando GitHub rifiuta un file della CI per lo scope mancante (doc 28/11, D1). */
+export const WORKFLOW_SCOPE_HINT =
+  "GitHub ha rifiutato il file della CI: il collegamento a GitHub non ha il permesso «workflow». " +
+  "Chi ha avviato il task deve aprire Impostazioni → Il tuo GitHub, premere Scollega e poi Collega GitHub, " +
+  "accettando il nuovo permesso. Se gli agenti usano il token del server, va aggiunto lo scope workflow a quel token.";
+
 async function gh(pathSuffix: string, init?: RequestInit): Promise<unknown> {
-  return jsonFetch(`${repoBase()}${pathSuffix}`, { ...init, headers: headers() }, "GitHub");
+  try {
+    return await jsonFetch(`${repoBase()}${pathSuffix}`, { ...init, headers: headers() }, "GitHub");
+  } catch (err) {
+    // Collegamenti fatti prima del 28/11: solo lo scope "repo". Il messaggio di GitHub è in
+    // inglese e non dice cosa fare.
+    if (err instanceof HttpError && /without [`']?workflow[`']? scope/i.test(err.message)) {
+      throw new HttpError(err.status, WORKFLOW_SCOPE_HINT);
+    }
+    throw err;
+  }
 }
 
 interface PullRequest {
@@ -925,7 +940,8 @@ export function explainMissingWorkflow(workflow: string, status: number, workflo
   const how =
     "Per eseguire i test serve un file .github/workflows/<nome>.yml con «on: workflow_dispatch» (e di solito push/pull_request). " +
     "GitHub lo trova solo quando è sul branch principale; su un branch di lavoro parte da solo ai push se ha «on: push». " +
-    "Se il task non prevede di aggiungere la CI, dillo nel riassunto: i test non sono stati eseguiti.";
+    "Se la repo non ha una CI puoi crearla tu con gh_write_files (una persona deve approvare il file); " +
+    "altrimenti dillo nel riassunto: i test non sono stati eseguiti.";
   if (status === 422) {
     return `Il workflow «${workflow}» esiste ma non si può avviare a mano: non ha il trigger «workflow_dispatch». ${how}`;
   }

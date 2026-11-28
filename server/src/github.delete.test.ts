@@ -36,3 +36,22 @@ describe("writeFilesAtomic con file da eliminare", () => {
     ]);
   });
 });
+
+// Doc 28/11, D1: chi ha collegato GitHub prima del 28/11 ha solo lo scope "repo". GitHub
+// rifiuta un commit che tocca .github/workflows/ con un messaggio in inglese: va tradotto
+// in cosa fare.
+describe("commit di un workflow senza lo scope workflow", () => {
+  it("spiega come dare il permesso", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes("/git/ref/heads/")) return json(200, { object: { sha: "h" } });
+      if (u.includes("/git/commits/h")) return json(200, { tree: { sha: "t" } });
+      if (u.endsWith("/git/trees")) return json(201, { sha: "t2" });
+      if (u.endsWith("/git/commits")) return json(201, { sha: "c2" });
+      return json(422, { message: "refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope" });
+    }));
+    await expect(writeFilesAtomic([{ path: ".github/workflows/ci.yml", content: "on: push" }], "b", "ci")).rejects.toThrow(
+      /permesso «workflow».*Il tuo GitHub.*Scollega.*Collega GitHub/,
+    );
+  });
+});

@@ -126,3 +126,11 @@ describe("composeSystem", () => {
     expect(s).toContain(guide);
   });
 });
+
+describe("composeSystem — CI (28/11, D1)", () => {
+  it("dice all'agente che, se manca, può creare la CI con «on: push»", () => {
+    const s = composeSystem({ agentName: "a", notionEnabled: false, repoEnabled: true });
+    expect(s).toMatch(/\.github\/workflows\/ci\.yml/);
+    expect(s).toMatch(/on: push/);
+  });
+});

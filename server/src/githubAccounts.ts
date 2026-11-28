@@ -18,8 +18,9 @@ export interface GithubOAuthConfig {
   secretKey: string;
 }
 
-/** Permessi chiesti a GitHub: `repo` serve per leggere/scrivere e aprire PR anche sulle repo private. */
-export const GITHUB_OAUTH_SCOPE = "repo";
+/** Permessi chiesti a GitHub: `repo` serve per leggere/scrivere e aprire PR anche sulle repo
+ *  private; `workflow` per scrivere i file della CI in .github/workflows/ (doc 28/11, D1). */
+export const GITHUB_OAUTH_SCOPE = "repo workflow";
 
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 
