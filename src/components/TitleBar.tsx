@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   Command,
+  HelpCircle,
   Moon,
   PanelBottom,
   PanelLeft,
@@ -47,6 +48,7 @@ export function TitleBar() {
   const setCommandOpen = useStore((s) => s.setCommandOpen);
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
   const setGardenOpen = useStore((s) => s.setGardenOpen);
+  const setTourOpen = useStore((s) => s.setTourOpen);
   const theme = useStore((s) => s.theme);
   const toggleTheme = useStore((s) => s.toggleTheme);
   const openNewAgent = useStore((s) => s.openNewAgent);
@@ -103,6 +105,9 @@ export function TitleBar() {
         </span>
         <IconBtn title={theme === "dark" ? "Tema chiaro" : "Tema scuro"} onClick={toggleTheme}>
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+        </IconBtn>
+        <IconBtn title="Tour dell'interfaccia" onClick={() => setTourOpen(true)}>
+          <HelpCircle size={16} />
         </IconBtn>
         {/* Per tutti: ognuno vede le sue categorie, le sensibili solo l'owner. */}
         <IconBtn title="Impostazioni" onClick={() => setSettingsOpen(true)}>

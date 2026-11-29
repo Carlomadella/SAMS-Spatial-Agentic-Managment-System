@@ -1064,22 +1064,6 @@ export default function Workspace() {
   // Connect to the optional managed-agents runtime (no-op if not configured).
   useEffect(() => connectBackend(), []);
 
-  // Auto-start the UI tour once, after onboarding has been seen (the onboarding
-  // explains the concepts; the tour shows the actual UI). Never for a brand-new
-  // user (who's still in onboarding) and never twice.
-  useEffect(() => {
-    let seen = true;
-    let welcomed = false;
-    try {
-      seen = !!localStorage.getItem("sams.tour");
-      welcomed = !!localStorage.getItem("sams.welcomed");
-    } catch { /* ignore */ }
-    if (welcomed && !seen) {
-      const t = setTimeout(() => useStore.getState().setTourOpen(true), 600);
-      return () => clearTimeout(t);
-    }
-  }, []);
-
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-ink-950 text-slate-200">
       <TitleBar />

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Bot, Check, GitBranch, Sprout, X } from "lucide-react";
+import { ArrowRight, Bot, Check, Compass, GitBranch, Sprout, X } from "lucide-react";
 import { useStore } from "../store/useStore";
 import { canAssign, canConfigure, type ViewerRole } from "../lib/roleUi";
 import { useAssignBlock, type AssignBlock } from "../lib/assignGate";
@@ -12,6 +12,7 @@ function dismiss() {
 
 export function OnboardingWizard() {
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
+  const setTourOpen = useStore((s) => s.setTourOpen);
   const role = useStore((s) => s.viewerRole);
   const online = useStore((s) => s.backendOnline);
   const ready = useStore((s) => s.runtimeReady);
@@ -43,6 +44,8 @@ export function OnboardingWizard() {
   if (!visible) return null;
 
   function close() { dismiss(); setClosed(true); }
+  // Un solo flusso (collaudo 21/11, 6.1 A): il tour parte solo se lo si chiede qui, o dal «?».
+  function startTour() { close(); setTourOpen(true); }
   function next() {
     if (step < TOTAL - 1) { setStep(step + 1); }
     else {
@@ -108,6 +111,13 @@ export function OnboardingWizard() {
                   </StepRow>
                 ))}
               </ol>
+              <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-line bg-ink-800/60 px-3 py-2.5">
+                <span className="text-[12px] leading-snug text-slate-300">Vuoi un giro dell&apos;interfaccia di 1 minuto?</span>
+                <button onClick={startTour} className="btn h-7 shrink-0 border border-line text-[12px]">
+                  <Compass size={13} /> Sì, fammi fare il giro
+                </button>
+              </div>
+              <p className="mt-1.5 text-[11px] text-mut">Puoi rifarlo quando vuoi dal pulsante «?» in alto.</p>
             </>
           )}
 
