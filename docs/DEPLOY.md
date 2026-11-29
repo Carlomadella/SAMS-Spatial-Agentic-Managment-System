@@ -19,6 +19,11 @@ Set at least one AI key and (for code tasks) a GitHub token + repo — either in
 `.env` file next to `docker-compose.yml` or in the environment. See
 [Environment variables](#environment-variables).
 
+The server runs as the unprivileged `node` user, not root. The container starts as
+root only long enough to give `node` the data folder (`SAMS_DATA_DIR`, `/data` by
+default): a volume or disk created by an older version, owned by root, is fixed
+automatically on the first start. The code under `/app` stays read-only for the server.
+
 ## Option B — Render (one-click Blueprint)
 
 This repo ships a [`render.yaml`](../render.yaml) Blueprint.
