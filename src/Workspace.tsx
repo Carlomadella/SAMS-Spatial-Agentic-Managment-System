@@ -2,8 +2,7 @@ import { queueTask } from "./lib/serverQueue";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Hand, HelpCircle, Keyboard, Loader2, LocateFixed, Megaphone, MicOff, Move3d, MousePointerClick, PanelBottom, Volume2, VolumeX, X } from "lucide-react";
 import { TitleBar } from "./components/TitleBar";
-import { ActivityBar } from "./components/ActivityBar";
-import { LeftPanel } from "./components/LeftPanel";
+import { LeftArea } from "./components/LeftArea";
 import { RightPanel } from "./components/RightPanel";
 import { BottomPanel } from "./components/BottomPanel";
 import { PresenceRoster } from "./components/PresenceRoster";
@@ -1010,12 +1009,10 @@ function ReopenPanelButton() {
 }
 
 export default function Workspace() {
-  const leftOpen = useStore((s) => s.leftOpen);
   const rightOpen = useStore((s) => s.rightOpen);
   const bottomOpen = useStore((s) => s.bottomOpen);
   const theme = useStore((s) => s.theme);
   const setCommandOpen = useStore((s) => s.setCommandOpen);
-  const setLeftOpen = useStore((s) => s.setLeftOpen);
   const setRightOpen = useStore((s) => s.setRightOpen);
   const isMobile = useIsMobile();
 
@@ -1071,16 +1068,8 @@ export default function Workspace() {
       <RuntimeBanner />
 
       <div className="flex min-h-0 flex-1">
-        <ActivityBar />
         {/* Desktop: colonna inline. Mobile: drawer in overlay (non schiaccia la scena). */}
-        {leftOpen &&
-          (isMobile ? (
-            <MobileDrawer side="left" onClose={() => setLeftOpen(false)}>
-              <LeftPanel />
-            </MobileDrawer>
-          ) : (
-            <LeftPanel />
-          ))}
+        <LeftArea isMobile={isMobile} />
 
         <main className="flex min-w-0 flex-1 flex-col">
           {/* `isolate`: le etichette 3D (portali <Html> con z-index fino a 80) restano ordinate
