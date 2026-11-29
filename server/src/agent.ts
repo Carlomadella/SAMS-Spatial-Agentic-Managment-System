@@ -1,5 +1,6 @@
 import { firstUserMessage } from "./agentTools";
-import { permissionsForTask } from "./permissionsLive";
+import { permissionsForTask, writeScopeForTask } from "./permissionsLive";
+import { scopePromptLine, type WriteScope } from "./writeScope";
 import { filterOffTools, groupOffered } from "./permissions";
 import { noteRequest } from "./usageLive";
 import type { Content, FunctionDeclaration, Part } from "@google/genai";
@@ -56,6 +57,8 @@ export function composeSystem(o: {
   instructions?: string;
   guide?: string;
   memories?: string;
+  /** percorsi di scrittura dell'agente (design 29/11): una riga nel prompt se ci sono limiti */
+  writeScope?: WriteScope;
 }): string {
   const base =
     `Sei "${o.agentName}", un agente operativo. Prima di qualsiasi altra azione chiama SEMPRE announce_plan con 4–6 passi che descrivono come intendi procedere. Poi esegui il piano passo dopo passo con precisione e alta qualità, scrivendo in italiano. ` +
@@ -88,6 +91,8 @@ export function composeSystem(o: {
     );
   }
   parts.push(base);
+  const scopeLine = o.repoEnabled ? scopePromptLine(o.writeScope) : "";
+  if (scopeLine) parts.push(scopeLine);
   if (mem) parts.push(`Memoria di progetto (informazioni che hai salvato nei task precedenti con "remember"):\n${mem}`);
   if (g) parts.push(`Linee guida del progetto (rispettale scrupolosamente):\n${g}`);
   if (userInstr) {
@@ -128,6 +133,7 @@ export async function runGeminiTask(body: AssignBody, emit: (e: WireEvent) => vo
 
   // Permessi (idea 2): i gruppi spenti non vengono nemmeno offerti all'agente.
   const perms = await permissionsForTask(agentId);
+  const writeScope = await writeScopeForTask(agentId);
   const specs = filterOffTools(buildToolSpecs(s, { repoEnabled, notionEnabled, mcpEnabled }), perms);
   const decls = toGeminiDecls(specs) as FunctionDeclaration[];
   // ultimo passo: solo gli strumenti che lasciano un risultato o chiudono il task
@@ -148,12 +154,12 @@ export async function runGeminiTask(body: AssignBody, emit: (e: WireEvent) => vo
     : "";
   if (savedMemories.length) emit({ agentId, agentName, level: "INFO", message: `Memoria: ${savedMemories.length} voci caricate` });
 
-  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide, memories });
+  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide, memories, writeScope });
 
   const ctx: ToolContext = {
     s, agentId, agentName, title, branch, requireApproval, emit,
     wroteFiles: false, notionWrote: false, branchReady: false,
-    doneSummary: "", finished: false, progress: PROGRESS_START, stagedFiles: [], perms,
+    doneSummary: "", finished: false, progress: PROGRESS_START, stagedFiles: [], perms, writeScope,
   };
   let totalTokens = 0;
 

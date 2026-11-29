@@ -26,6 +26,16 @@ export interface AgentPermissions {
   perms: Record<string, PermMode>;
   changes: Array<{ group: string; mode: PermMode; updatedBy: string; updatedAt: number }>;
   pending: PermissionRequest | null;
+  /** percorsi di scrittura (design 29/11); assente con un runtime più vecchio */
+  writeScope?: WriteScope;
+}
+
+export interface WriteScope {
+  allow: string[];
+  deny: string[];
+  updatedBy: string;
+  /** 0 = mai cambiati */
+  updatedAt: number;
 }
 
 /** Richieste in attesa, per agente (dallo stream e, a pagina appena aperta, dal server). */
@@ -90,4 +100,16 @@ export async function answerPermissionRemote(agentId: string, requestId: string,
     }),
   );
   notePermissionEvent({ agentId, permissionRequest: null });
+}
+
+/** Salva i due elenchi di percorsi di scrittura; il server li valida e risponde con l'errore. */
+export async function setWriteScopeRemote(agentId: string, allow: string[], deny: string[]): Promise<WriteScope> {
+  const r = await asJson<{ writeScope: WriteScope }>(
+    await fetch(`${BASE}/api/permissions/${encodeURIComponent(agentId)}/scope`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ allow, deny, actor: viewerName() }),
+    }),
+  );
+  return r.writeScope;
 }

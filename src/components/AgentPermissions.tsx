@@ -11,11 +11,15 @@ import {
   MODE_LABEL,
   refreshPendingPermissions,
   setPermissionRemote,
+  setWriteScopeRemote,
   usePermissionRequests,
   type AgentPermissions,
   type PermDecision,
   type PermMode,
+  type WriteScope,
 } from "../lib/permissions";
+import { DOC_PATHS, linesOf, mergeLines, TEST_PATHS } from "../lib/writeScope";
+import { RepoPathPicker, type ScopeList } from "./RepoPathPicker";
 
 const MODES: PermMode[] = ["allow", "ask", "off"];
 
@@ -104,7 +108,7 @@ export function AgentPermissionsBox({ agentId }: { agentId: string }) {
       <div className="space-y-1 px-2.5 pb-2.5">
         {data.groups.map((g) => {
           const mode = data.perms[g.id] ?? "ask";
-          return (
+          const row = (
             <div key={g.id} className="flex items-center justify-between gap-2" title={changeNote(data.changes.find((c) => c.group === g.id))}>
               <span className="min-w-0 truncate text-[11px] text-slate-300">{g.label}</span>
               <div className="flex shrink-0 overflow-hidden rounded-md border border-line">
@@ -126,6 +130,19 @@ export function AgentPermissionsBox({ agentId }: { agentId: string }) {
               </div>
             </div>
           );
+          // percorsi di scrittura (design 29/11), solo se il runtime li conosce
+          if (g.id !== "write" || !data.writeScope) return row;
+          return (
+            <div key={g.id}>
+              {row}
+              <WriteScopeEditor
+                agentId={agentId}
+                scope={data.writeScope}
+                editable={editable}
+                onSaved={(writeScope) => setData((d) => (d ? { ...d, writeScope } : d))}
+              />
+            </div>
+          );
         })}
         <p className="pt-1 text-[10px] leading-snug text-mut">
           Chiedi prima: l'agente si ferma finché una persona decide. Spento: lo strumento non gli viene nemmeno offerto. Il
@@ -134,5 +151,128 @@ export function AgentPermissionsBox({ agentId }: { agentId: string }) {
         {err && <p className="text-[11px] text-rose-400">{err}</p>}
       </div>
     </details>
+  );
+}
+
+function scopeNote(s: WriteScope): string {
+  if (!s.updatedAt) return "Mai cambiati: nessun limite.";
+  const when = new Date(s.updatedAt).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return `Cambiato da ${s.updatedBy || "?"}, ${when}`;
+}
+
+/**
+ * Dove l'agente può scrivere o eliminare file (design 29/11): due elenchi, una riga per
+ * percorso. Fuori dai percorsi permessi l'agente chiede prima; lo fa rispettare il server.
+ */
+function WriteScopeEditor({
+  agentId,
+  scope,
+  editable,
+  onSaved,
+}: {
+  agentId: string;
+  scope: WriteScope;
+  editable: boolean;
+  onSaved: (s: WriteScope) => void;
+}) {
+  const [allow, setAllow] = useState(scope.allow.join("\n"));
+  const [deny, setDeny] = useState(scope.deny.join("\n"));
+  const [picker, setPicker] = useState<ScopeList | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [saved, setSaved] = useState(false);
+  // Salvati altrove (o ricaricati): il campo segue il server.
+  // Dipende dal testo, non dagli array: una rilettura uguale non cancella le modifiche in corso.
+  const savedAllow = scope.allow.join("\n");
+  const savedDeny = scope.deny.join("\n");
+  useEffect(() => {
+    setAllow(savedAllow);
+    setDeny(savedDeny);
+  }, [savedAllow, savedDeny]);
+
+  const dirty = linesOf(allow).join("\n") !== savedAllow || linesOf(deny).join("\n") !== savedDeny;
+  const save = () => {
+    setBusy(true);
+    setErr("");
+    setWriteScopeRemote(agentId, linesOf(allow), linesOf(deny))
+      .then((s) => {
+        onSaved(s);
+        setSaved(true);
+      })
+      .catch((e: Error) => setErr(e.message))
+      .finally(() => setBusy(false));
+  };
+  const field = "w-full resize-y rounded-md border border-line bg-ink-800 px-2 py-1 font-mono text-[11px] leading-snug text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50 disabled:opacity-70";
+
+  return (
+    <div className="mb-1 mt-1 space-y-1.5 border-l border-line pl-2" data-testid="write-scope">
+      <label className="block">
+        <span className="mb-0.5 block text-[10px] text-mut">Solo in questi percorsi (vuoto = ovunque)</span>
+        <textarea
+          value={allow}
+          disabled={!editable}
+          onChange={(e) => {
+            setAllow(e.target.value);
+            setSaved(false);
+          }}
+          rows={2}
+          placeholder="docs/"
+          className={field}
+          aria-label="Solo in questi percorsi"
+        />
+      </label>
+      <label className="block">
+        <span className="mb-0.5 block text-[10px] text-mut">Mai in questi percorsi</span>
+        <textarea
+          value={deny}
+          disabled={!editable}
+          onChange={(e) => {
+            setDeny(e.target.value);
+            setSaved(false);
+          }}
+          rows={2}
+          placeholder="README.md"
+          className={field}
+          aria-label="Mai in questi percorsi"
+        />
+      </label>
+      {editable && (
+        <div className="flex flex-wrap gap-1">
+          <button type="button" className="btn h-6 px-2 text-[10px]" onClick={() => (setAllow(TEST_PATHS.join("\n")), setSaved(false))}>
+            Solo file di test
+          </button>
+          <button type="button" className="btn h-6 px-2 text-[10px]" onClick={() => (setAllow(DOC_PATHS.join("\n")), setSaved(false))}>
+            Solo documentazione
+          </button>
+          <button type="button" className="btn h-6 px-2 text-[10px]" onClick={() => setPicker("allow")}>
+            Scegli dalla repo…
+          </button>
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] text-mut">{saved && !dirty ? "Salvato: vale subito." : scopeNote(scope)}</span>
+        {editable && (
+          <button type="button" disabled={busy || !dirty} onClick={save} className="btn btn-primary h-6 px-2 text-[10px]">
+            Salva
+          </button>
+        )}
+      </div>
+      <p className="text-[10px] leading-snug text-mut">
+        Una riga per percorso: <code>cartella/</code> = tutto dentro, <code>*</code> = un nome, <code>**</code> = qualunque cartella. «Mai» vince.
+        Fuori da questi percorsi l'agente chiede prima (vale anche per eliminare).
+      </p>
+      {err && <p className="text-[11px] text-rose-400">{err}</p>}
+      {picker && (
+        <RepoPathPicker
+          initialList={picker}
+          onClose={() => setPicker(null)}
+          onAdd={(list, paths) => {
+            if (list === "allow") setAllow((t) => mergeLines(t, paths));
+            else setDeny((t) => mergeLines(t, paths));
+            setSaved(false);
+          }}
+        />
+      )}
+    </div>
   );
 }

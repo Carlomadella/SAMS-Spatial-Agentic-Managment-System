@@ -202,3 +202,30 @@ describe("stato del runtime: niente repo né Notion a chi non è entrato", () =>
     expect(body.notionPageId).toBe("notion-pagina-privata");
   });
 });
+
+// Percorsi di scrittura per agente (design 29/11): li cambiano owner ed editor, registrando chi.
+describe("/api/permissions/:agentId/scope (percorsi di scrittura)", () => {
+  it("un viewer li vede ma non li cambia", async () => {
+    const res = await call("POST", "/api/permissions/agente-x/scope", TOKENS.viewer, { allow: ["docs/"], deny: [] });
+    expect(res.status).toBe(403);
+    const got = (await (await call("GET", "/api/permissions/agente-x", TOKENS.viewer)).json()) as { writeScope: unknown };
+    expect(got.writeScope).toEqual({ allow: [], deny: [], updatedBy: "", updatedAt: 0 });
+  });
+
+  it("righe non valide: 400 con il motivo", async () => {
+    const res = await call("POST", "/api/permissions/agente-x/scope", TOKENS.editor, { allow: ["../fuori"], deny: [] });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toMatch(/non valido/);
+  });
+
+  it("un editor li salva e la scheda li rilegge con chi li ha cambiati", async () => {
+    const res = await call("POST", "/api/permissions/agente-x/scope", TOKENS.editor, { allow: [" docs/ ", "", "**/*.md"], deny: ["README.md"], actor: "Edo" });
+    expect(res.status).toBe(200);
+    const got = (await (await call("GET", "/api/permissions/agente-x", TOKENS.viewer)).json()) as {
+      writeScope: { allow: string[]; deny: string[]; updatedBy: string; updatedAt: number };
+    };
+    expect(got.writeScope).toMatchObject({ allow: ["docs/", "**/*.md"], deny: ["README.md"] });
+    expect(got.writeScope.updatedBy).toContain("Edo");
+    expect(got.writeScope.updatedAt).toBeGreaterThan(0);
+  });
+});

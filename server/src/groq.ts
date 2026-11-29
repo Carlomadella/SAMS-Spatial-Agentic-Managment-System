@@ -1,5 +1,5 @@
 import { firstUserMessage } from "./agentTools";
-import { permissionsForTask } from "./permissionsLive";
+import { permissionsForTask, writeScopeForTask } from "./permissionsLive";
 import { filterOffTools, groupOffered } from "./permissions";
 import { noteRequest } from "./usageLive";
 import { getSettings } from "./config";
@@ -150,6 +150,7 @@ export async function runGroqTask(body: AssignBody, emit: (e: WireEvent) => void
 
   // Permessi (idea 2): i gruppi spenti non vengono nemmeno offerti all'agente.
   const perms = await permissionsForTask(agentId);
+  const writeScope = await writeScopeForTask(agentId);
   const specs = filterOffTools(buildToolSpecs(s, { repoEnabled, notionEnabled, mcpEnabled }), perms);
   const tools = toGroqTools(specs);
   // ultimo passo: solo gli strumenti che lasciano un risultato o chiudono il task
@@ -160,12 +161,12 @@ export async function runGroqTask(body: AssignBody, emit: (e: WireEvent) => void
     guide = await loadProjectGuide(s.baseBranch);
     if (guide) emit({ agentId, agentName, level: "INFO", message: "Linee guida del progetto caricate" });
   }
-  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide });
+  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide, writeScope });
 
   const ctx: ToolContext = {
     s, agentId, agentName, title, branch, requireApproval, emit,
     wroteFiles: false, notionWrote: false, branchReady: false,
-    doneSummary: "", finished: false, progress: PROGRESS_START, stagedFiles: [], perms,
+    doneSummary: "", finished: false, progress: PROGRESS_START, stagedFiles: [], perms, writeScope,
   };
   let totalTokens = 0;
 
