@@ -7,7 +7,6 @@ import {
   ExternalLink,
   FileText,
   GitBranch,
-  Github,
   KeyRound,
   Loader2,
   Lock,
@@ -21,6 +20,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { Github } from "./icons/Github";
 import { useStore } from "../store/useStore";
 import {
   applyRuntimeStatus,
