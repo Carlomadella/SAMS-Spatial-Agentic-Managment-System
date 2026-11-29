@@ -63,6 +63,7 @@ import { checkpointPrompt, isUsable, loadCheckpoint, pruneCheckpoints, workScope
 import { beginCheckpoint, endCheckpoint } from "./checkpointLive";
 import { clearAfter, dependentsOf, enqueueTask, getQueued, handoffContext, listQueue, MAX_QUEUE_PER_AGENT, readiness, removeQueued, sameGithubKind, setWaitNote, waitMessage, type QueuePayload } from "./taskQueue";
 import { configDiff, getVersion, listVersions } from "./agentVersions";
+import { loadWriteScope, noteLiveScope, saveWriteScope, validateScope } from "./writeScope";
 import { allPendingPermissions, answerPermission, cancelPermission, isPermGroup, isPermMode, loadPermissions, noteLiveMode, pendingPermission, PERM_GROUPS, permissionRows, setPermission } from "./permissions";
 import { agentRequestsToday, capBlockMessage, getAgentCap, providerDailyCap, sanitizeCap, setAgentCap, usageReport } from "./usage";
 import { noteTaskEnd } from "./usageLive";
@@ -1808,7 +1809,24 @@ app.get("/api/permissions/:agentId", requireRole("viewer"), async (req: Request,
     perms: await loadPermissions(db(), agentId),
     changes: await permissionRows(db(), agentId),
     pending: pendingPermission(agentId),
+    writeScope: await loadWriteScope(db(), agentId),
   });
+});
+
+/** Percorsi di scrittura (design 29/11): owner ed editor, registrando chi. Valgono subito. */
+app.post("/api/permissions/:agentId/scope", requireRole("editor"), async (req: Request, res: Response) => {
+  const agentId = String(req.params.agentId ?? "").slice(0, 191);
+  const body = (req.body ?? {}) as { allow?: unknown; deny?: unknown; actor?: unknown };
+  const v = validateScope(body);
+  if (!v.ok) {
+    res.status(400).json({ error: v.error });
+    return;
+  }
+  const by = await actorOf(req, body.actor);
+  await saveWriteScope(db(), agentId, v.scope, by);
+  noteLiveScope(agentId, v.scope); // vale subito anche per il task in corso
+  log.info("Percorsi di scrittura cambiati", { agent: agentId, allow: v.scope.allow.length, deny: v.scope.deny.length, by });
+  res.json({ ok: true, writeScope: await loadWriteScope(db(), agentId) });
 });
 
 /** Le richieste di permesso in attesa (una pagina appena aperta le ritrova). */
