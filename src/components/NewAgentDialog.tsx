@@ -4,6 +4,9 @@ import { suggestNewAgent, useStore } from "../store/useStore";
 import { AGENT_HEX } from "../types";
 import { AGENT_ROLES } from "./AgentInspector";
 import { AGENT_TEMPLATES, findTemplate } from "../lib/agentTemplates";
+import { backendEnabled } from "../lib/backend";
+import { setWriteScopeRemote } from "../lib/permissions";
+import { linesOf, scopeForTemplate } from "../lib/writeScope";
 
 /** Stesso tetto dell'inspector per le istruzioni permanenti. */
 const RULES_MAX = 1200;
@@ -27,11 +30,14 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
   const close = useStore((s) => s.closeNewAgent);
   const addAgent = useStore((s) => s.addAgent);
   const myPresets = useStore((s) => s.agentPresets);
+  const backendOnline = useStore((s) => s.backendOnline);
   const [suggested] = useState(() => suggestNewAgent(useStore.getState().agents, color));
   const [name, setName] = useState(suggested.name);
   const [role, setRole] = useState("Generalist");
   const [presetId, setPresetId] = useState("");
   const [rules, setRules] = useState("");
+  // Percorsi di scrittura proposti dal preimpostato (design 29/11): null = nessuno.
+  const [scopeText, setScopeText] = useState<string | null>(null);
   const preset = findTemplate(presetId, myPresets);
 
   function choosePreset(id: string) {
@@ -39,6 +45,8 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
     const t = findTemplate(id, myPresets);
     setRules(t ? t.instructions.slice(0, RULES_MAX) : "");
     if (t) setRole(t.role);
+    const scope = scopeForTemplate(id);
+    setScopeText(scope ? scope.join("\n") : null);
   }
 
   useEffect(() => {
@@ -52,11 +60,19 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
   }, [close]);
 
   function create() {
-    addAgent(suggested.color, {
+    const id = addAgent(suggested.color, {
       name: name.trim() || suggested.name,
       role,
       ...(preset ? { model: preset.model, instructions: rules, presetId: preset.id } : {}),
     });
+    // Il limite si salva sul server subito, se il runtime è collegato; se non riesce lo si
+    // dice nel log dell'agente, e resta impostabile dalla scheda.
+    const allow = scopeText == null ? [] : linesOf(scopeText);
+    if (allow.length && backendEnabled && useStore.getState().backendOnline) {
+      setWriteScopeRemote(id, allow, []).catch((e: Error) =>
+        useStore.getState().log({ agentId: id, agentName: name.trim() || suggested.name, color: suggested.color, level: "WARN", message: `Percorsi di scrittura non salvati: ${e.message}. Impostali nella scheda, sotto Permessi.` }),
+      );
+    }
     close();
   }
 
@@ -118,6 +134,23 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
                   className="w-full resize-y rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[11px] leading-relaxed text-slate-200 outline-hidden focus:border-brand/50"
                 />
               </label>
+              {scopeText != null && (
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-medium text-mut">Può scrivere solo in questi percorsi (vuoto = ovunque)</span>
+                  <textarea
+                    value={scopeText}
+                    onChange={(e) => setScopeText(e.target.value)}
+                    rows={3}
+                    aria-label="Solo in questi percorsi"
+                    className="w-full resize-y rounded-md border border-line bg-ink-850 px-2 py-1.5 font-mono text-[11px] leading-snug text-slate-200 outline-hidden focus:border-brand/50"
+                  />
+                  <span className="mt-0.5 block text-[10px] leading-snug text-mut">
+                    {backendEnabled && backendOnline
+                      ? "Fuori da questi percorsi l'agente chiede prima. Si cambia poi nella scheda, sotto Permessi."
+                      : "Il runtime non è collegato: il limite non si può salvare adesso. Impostalo poi nella scheda, sotto Permessi."}
+                  </span>
+                </label>
+              )}
             </div>
           )}
           <label className="block">
