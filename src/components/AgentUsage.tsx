@@ -67,7 +67,7 @@ export function AgentUsageBox({ agentId }: { agentId: string }) {
           inputMode="numeric"
           placeholder="nessuno"
           title="Raggiunto il tetto l'agente non parte; all'80% compare un avviso. Vuoto = nessun tetto."
-          className="w-20 rounded-md border border-line bg-ink-800 px-2 py-0.5 font-mono text-[11px] text-slate-200 outline-none placeholder:text-mut/60 focus:border-brand/50"
+          className="w-20 rounded-md border border-line bg-ink-800 px-2 py-0.5 font-mono text-[11px] text-slate-200 outline-hidden placeholder:text-mut/60 focus:border-brand/50"
         />
       </label>
       {warn && <p className={cn("mt-1 text-[11px] leading-snug", st === "reached" ? "text-rose-400" : "text-amber-300")}>{warn}</p>}

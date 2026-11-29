@@ -14,7 +14,7 @@ export function RoomEditBanner() {
   const placed = useStore((s) => placedCount(knownPlacements(s.furniturePlacements)));
   if (!editMode) return null;
   return (
-    <div className="pointer-events-auto absolute left-1/2 top-3 z-[3] flex -translate-x-1/2 items-center gap-3 rounded-full border border-brand/50 bg-ink-800/90 px-4 py-1.5 text-[12px] text-slate-200 shadow-panel backdrop-blur">
+    <div className="pointer-events-auto absolute left-1/2 top-3 z-[3] flex -translate-x-1/2 items-center gap-3 rounded-full border border-brand/50 bg-ink-800/90 px-4 py-1.5 text-[12px] text-slate-200 shadow-panel backdrop-blur-sm">
       <span className="flex items-center gap-1.5">
         <span className="text-base leading-none">🪑</span>
         Trascina i mobili con l'anello arancione

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Github, Loader2, LogOut } from "lucide-react";
+import { Loader2, LogOut } from "lucide-react";
+import { Github } from "./icons/Github";
 import {
   chooseGithubRepo,
   disconnectGithub,

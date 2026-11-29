@@ -50,7 +50,7 @@ export function LeftPanel() {
   const setLeftWidth = useStore((s) => s.setLeftWidth);
   return (
     <aside
-      className="relative flex shrink-0 flex-col border-r border-line bg-gradient-to-b from-ink-850/70 to-ink-900/70 backdrop-blur-sm"
+      className="relative flex shrink-0 flex-col border-r border-line bg-gradient-to-b from-ink-850/70 to-ink-900/70 backdrop-blur-xs"
       style={{ width: leftWidth }}
     >
       {activity === "explorer" && <Explorer />}

@@ -139,7 +139,7 @@ export function GitGraph() {
           return (
             <span
               key={lane}
-              className="flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[9px]"
+              className="flex items-center gap-1 rounded-sm px-1.5 py-0.5 font-mono text-[9px]"
               style={{ color, background: `${color}15`, border: `1px solid ${color}30` }}
             >
               ● {short}
@@ -179,7 +179,7 @@ export function GitGraph() {
                   </p>
                 </div>
                 <span
-                  className="shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold"
+                  className="shrink-0 rounded-sm px-1 py-0.5 text-[9px] font-semibold"
                   style={{ background: `${color}18`, color }}
                 >
                   {statusLabel(n.status)}

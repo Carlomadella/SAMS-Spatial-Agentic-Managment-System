@@ -108,7 +108,7 @@ export function Reset() {
               placeholder="••••••••"
               autoComplete="new-password"
               aria-describedby="pw-hint"
-              className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60"
+              className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60"
             />
             <PasswordHint id="pw-hint" value={password} />
           </label>
@@ -120,7 +120,7 @@ export function Reset() {
               onChange={(e) => { setConfirm(e.target.value); setError(null); }}
               placeholder="••••••••"
               autoComplete="new-password"
-              className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60"
+              className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60"
             />
           </label>
 

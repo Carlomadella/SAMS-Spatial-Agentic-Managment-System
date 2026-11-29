@@ -244,7 +244,7 @@ export function Terminal() {
           spellCheck={false}
           autoComplete="off"
           aria-label="Terminale comandi SAMS"
-          className="ml-1 min-w-0 flex-1 bg-transparent text-slate-200 caret-brand-soft outline-none placeholder:text-mut"
+          className="ml-1 min-w-0 flex-1 bg-transparent text-slate-200 caret-brand-soft outline-hidden placeholder:text-mut"
           placeholder="help"
         />
       </div>

@@ -186,7 +186,7 @@ export function TaskSheet() {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-3 py-[6vh] backdrop-blur-sm" onClick={close}>
+    <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-3 py-[6vh] backdrop-blur-xs" onClick={close}>
       <div
         role="dialog"
         aria-modal="true"
@@ -265,7 +265,7 @@ export function TaskSheet() {
                 rows={2}
                 maxLength={2000}
                 placeholder="Commento per l'agente: lo riceve al prossimo tentativo…"
-                className="min-w-0 flex-1 resize-none rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-none placeholder:text-mut focus:border-brand/50"
+                className="min-w-0 flex-1 resize-none rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50"
               />
               <div className="flex shrink-0 gap-2 sm:flex-col">
                 <button disabled={busy || !text.trim()} onClick={send} className="btn text-[11px]">

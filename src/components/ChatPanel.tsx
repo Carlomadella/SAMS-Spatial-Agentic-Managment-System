@@ -86,7 +86,7 @@ export function ChatPanel() {
         {messages.map((m) => {
           const cmd = parseTaskCommand(m.text);
           return (
-            <div key={m.id} className="rounded px-1 py-0.5 hover:bg-white/[0.035]">
+            <div key={m.id} className="rounded-sm px-1 py-0.5 hover:bg-white/[0.035]">
               <div className="flex items-baseline gap-2">
                 <span className="shrink-0 tabular-nums text-mut/70">{clock(m.ts)}</span>
                 <span className="shrink-0 font-semibold text-brand-soft">{m.author}</span>
@@ -117,7 +117,7 @@ export function ChatPanel() {
           onBlur={() => void announcePresence(chatName.trim() || accountName)}
           placeholder={accountName || "Nome"}
           aria-label="Il tuo nome in chat"
-          className="w-24 shrink-0 rounded-md bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-none ring-1 ring-inset ring-line/50 placeholder:text-mut/60 focus:ring-brand"
+          className="w-24 shrink-0 rounded-md bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-hidden ring-1 ring-inset ring-line/50 placeholder:text-mut/60 focus:ring-brand"
         />
         <input
           value={text}
@@ -129,7 +129,7 @@ export function ChatPanel() {
           placeholder={canChat ? "Scrivi un messaggio…" : "👁 Sola lettura — non puoi scrivere in chat"}
           aria-label="Messaggio"
           maxLength={500}
-          className="min-w-0 flex-1 rounded-md bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-none ring-1 ring-inset ring-line/50 placeholder:text-mut/60 focus:ring-brand disabled:opacity-60"
+          className="min-w-0 flex-1 rounded-md bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-hidden ring-1 ring-inset ring-line/50 placeholder:text-mut/60 focus:ring-brand disabled:opacity-60"
         />
         <button
           type="submit"

@@ -69,12 +69,12 @@ export function SearchView() {
             onChange={(e) => setQuery(e.target.value)}
             autoFocus
             placeholder="Cerca agenti, workflow, file…"
-            className="w-full bg-transparent text-[13px] text-slate-200 outline-none placeholder:text-mut"
+            className="w-full bg-transparent text-[13px] text-slate-200 outline-hidden placeholder:text-mut"
           />
           {query && (
             <button
               onClick={() => setQuery("")}
-              className="shrink-0 rounded p-0.5 text-mut hover:text-slate-300"
+              className="shrink-0 rounded-sm p-0.5 text-mut hover:text-slate-300"
               aria-label="Cancella ricerca"
             >
               <X size={13} />

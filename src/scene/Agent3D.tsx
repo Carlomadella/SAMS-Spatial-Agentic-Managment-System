@@ -490,7 +490,7 @@ export function Agent3D({ agent, selected }: { agent: Agent; selected: boolean }
           {!gardenOpen && (
             <Html position={[0, 0.06, 0.95]} center distanceFactor={11} pointerEvents="none" zIndexRange={[54, 34]}>
               <div
-                className="pointer-events-none select-none whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-white shadow"
+                className="pointer-events-none select-none whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm"
                 style={{ background: auraColor }}
               >
                 👁 {remoteSelectors.slice(0, 2).map((s) => s.name).join(", ")}
@@ -694,7 +694,7 @@ export function Agent3D({ agent, selected }: { agent: Agent; selected: boolean }
       {/* sleeping indicator */}
       {sleeping && !gardenOpen && (
         <Html position={[0.4, 2.5, 0]} center distanceFactor={10} zIndexRange={[70, 50]} pointerEvents="none">
-          <div className="pointer-events-none select-none text-[15px] font-bold tracking-tight text-sky-200/90 drop-shadow">
+          <div className="pointer-events-none select-none text-[15px] font-bold tracking-tight text-sky-200/90 drop-shadow-sm">
             z<span className="text-[12px]">z</span><span className="text-[9px]">z</span>
           </div>
         </Html>

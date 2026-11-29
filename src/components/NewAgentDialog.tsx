@@ -61,7 +61,7 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-3 py-[12vh] backdrop-blur-sm" onClick={close}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-3 py-[12vh] backdrop-blur-xs" onClick={close}>
       <div
         role="dialog"
         aria-modal="true"
@@ -87,7 +87,7 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
         >
           <label className="block">
             <span className="mb-1 block text-[11px] font-medium text-mut">Parti da</span>
-            <select value={presetId} onChange={(e) => choosePreset(e.target.value)} className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-brand/50">
+            <select value={presetId} onChange={(e) => choosePreset(e.target.value)} className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden focus:border-brand/50">
               <option value="">Nessuno (agente vuoto)</option>
               <optgroup label="Preimpostati">
                 {AGENT_TEMPLATES.map((t) => (
@@ -115,7 +115,7 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
                   value={rules}
                   onChange={(e) => setRules(e.target.value.slice(0, RULES_MAX))}
                   rows={6}
-                  className="w-full resize-y rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[11px] leading-relaxed text-slate-200 outline-none focus:border-brand/50"
+                  className="w-full resize-y rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[11px] leading-relaxed text-slate-200 outline-hidden focus:border-brand/50"
                 />
               </label>
             </div>
@@ -127,12 +127,12 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={40}
-              className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-none placeholder:text-mut focus:border-brand/50"
+              className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] font-medium text-mut">Ruolo</span>
-            <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-none placeholder:text-mut focus:border-brand/50">
+            <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50">
               {AGENT_ROLES.map((r) => (
                 <option key={r.id} value={r.id}>{r.label}</option>
               ))}

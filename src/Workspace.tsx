@@ -82,7 +82,7 @@ function FollowButton() {
     <button
       onClick={() => setCameraFollow(true)}
       title="Torna a seguire l'agente (F)"
-      className="absolute left-1/2 top-3 z-[90] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-ink-800/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 shadow-panel backdrop-blur transition-all hover:border-brand/50 hover:bg-ink-700 hover:text-white active:scale-[0.97]"
+      className="absolute left-1/2 top-3 z-[90] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-ink-800/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 shadow-panel backdrop-blur-sm transition-all hover:border-brand/50 hover:bg-ink-700 hover:text-white active:scale-[0.97]"
     >
       <LocateFixed size={14} className="text-brand-soft" />
       Segui
@@ -104,7 +104,7 @@ function StageHint() {
         }}
         title="Mostra suggerimenti"
         aria-label="Mostra suggerimenti"
-        className="absolute bottom-3 left-3 z-[90] flex h-7 w-7 items-center justify-center rounded-full border border-slate-300/60 bg-white/80 text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white"
+        className="absolute bottom-3 left-3 z-[90] flex h-7 w-7 items-center justify-center rounded-full border border-slate-300/60 bg-white/80 text-slate-600 shadow-xs backdrop-blur-sm transition-colors hover:bg-white"
       >
         <HelpCircle size={15} />
       </button>
@@ -113,7 +113,7 @@ function StageHint() {
 
   return (
     // z-[90]: sopra le etichette 3D degli agenti (Html di drei, zIndexRange fino a 80).
-    <div className="absolute bottom-3 left-3 z-[90] flex flex-col gap-1 rounded-lg border border-slate-300/60 bg-white/85 px-3 py-2 pr-8 text-[11px] text-slate-600 shadow-sm backdrop-blur">
+    <div className="absolute bottom-3 left-3 z-[90] flex flex-col gap-1 rounded-lg border border-slate-300/60 bg-white/85 px-3 py-2 pr-8 text-[11px] text-slate-600 shadow-xs backdrop-blur-sm">
       <button
         onClick={() => {
           setOpen(false);
@@ -121,7 +121,7 @@ function StageHint() {
         }}
         title="Nascondi"
         aria-label="Nascondi suggerimenti"
-        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
+        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-sm text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
       >
         <X size={12} />
       </button>
@@ -819,7 +819,7 @@ function SoundToggle() {
     <button
       onClick={toggle}
       title={muted ? "Attiva i suoni" : "Disattiva i suoni"}
-      className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-300/60 bg-white/80 text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white"
+      className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-300/60 bg-white/80 text-slate-600 shadow-xs backdrop-blur-sm transition-colors hover:bg-white"
     >
       {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
     </button>
@@ -877,7 +877,7 @@ function NarrationToggle() {
     <button
       onClick={toggle}
       title={on ? "Disattiva la narrazione vocale" : "Attiva la narrazione vocale"}
-      className="absolute right-12 top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-300/60 bg-white/80 text-slate-600 shadow-sm backdrop-blur transition-colors hover:bg-white"
+      className="absolute right-12 top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-300/60 bg-white/80 text-slate-600 shadow-xs backdrop-blur-sm transition-colors hover:bg-white"
     >
       {on ? <Megaphone size={15} /> : <MicOff size={15} />}
     </button>
@@ -1000,7 +1000,7 @@ function ReopenPanelButton() {
     <button
       onClick={() => setBottomTab("eventlog")}
       title="Mostra il pannello Log eventi"
-      className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full border border-line bg-ink-800/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 shadow-panel backdrop-blur transition-all hover:border-brand/50 hover:bg-ink-700 hover:text-white active:scale-[0.97]"
+      className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full border border-line bg-ink-800/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 shadow-panel backdrop-blur-sm transition-all hover:border-brand/50 hover:bg-ink-700 hover:text-white active:scale-[0.97]"
     >
       <PanelBottom size={14} className="text-brand-soft" />
       Log eventi

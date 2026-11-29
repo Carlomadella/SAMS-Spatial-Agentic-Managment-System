@@ -82,7 +82,7 @@ export function HistoryPanel() {
           <button
             onClick={load}
             disabled={loading}
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-mut transition-colors hover:bg-ink-700 hover:text-slate-300 disabled:opacity-40"
+            className="flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[10px] text-mut transition-colors hover:bg-ink-700 hover:text-slate-300 disabled:opacity-40"
           >
             <RefreshCw size={10} className={cn(loading && "animate-spin")} /> Aggiorna
           </button>
@@ -95,7 +95,7 @@ export function HistoryPanel() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cerca task, agente, branch…"
-            className="w-full rounded border border-line bg-ink-800 py-0.5 pl-5 pr-5 text-[10px] text-slate-200 outline-none placeholder:text-mut/60 focus:border-brand/50"
+            className="w-full rounded-sm border border-line bg-ink-800 py-0.5 pl-5 pr-5 text-[10px] text-slate-200 outline-hidden placeholder:text-mut/60 focus:border-brand/50"
           />
           {query && (
             <button onClick={() => setQuery("")} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-mut hover:text-slate-300">
@@ -109,7 +109,7 @@ export function HistoryPanel() {
           <select
             value={agentFilter}
             onChange={(e) => setAgentFilter(e.target.value)}
-            className="flex-1 rounded border border-line bg-ink-800 px-1 py-0.5 text-[10px] text-slate-200 outline-none"
+            className="flex-1 rounded-sm border border-line bg-ink-800 px-1 py-0.5 text-[10px] text-slate-200 outline-hidden"
           >
             <option value="all">Tutti gli agenti</option>
             {agentNames.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -117,7 +117,7 @@ export function HistoryPanel() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded border border-line bg-ink-800 px-1 py-0.5 text-[10px] text-slate-200 outline-none"
+            className="rounded-sm border border-line bg-ink-800 px-1 py-0.5 text-[10px] text-slate-200 outline-hidden"
           >
             <option value="all">Tutti gli stati</option>
             <option value="done">Completato</option>

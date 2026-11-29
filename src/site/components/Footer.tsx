@@ -1,4 +1,5 @@
-import { Github, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
+import { Github } from "../../components/icons/Github";
 import { Link } from "../router";
 import { CONTACT_EMAIL, GITHUB_URL, TAGLINE } from "../data/site";
 import { Container } from "./Container";

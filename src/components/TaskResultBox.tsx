@@ -39,7 +39,7 @@ export function TaskResultBox({ result }: { result: TaskResult }) {
         <button
           type="button"
           onClick={copy}
-          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-mut hover:bg-ink-700 hover:text-slate-200"
+          className="flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[10px] text-mut hover:bg-ink-700 hover:text-slate-200"
         >
           {copied ? <Check size={10} /> : <Copy size={10} />} {copied ? "Copiato" : "Copia"}
         </button>

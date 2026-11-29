@@ -76,7 +76,7 @@ export function SystemOverview() {
             <div
               key={z.id}
               title={z.label}
-              className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded border border-slate-500/30 bg-slate-500/10"
+              className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-slate-500/30 bg-slate-500/10"
               style={p}
             />
           );

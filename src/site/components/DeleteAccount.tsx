@@ -68,7 +68,7 @@ export function DeleteAccount() {
             placeholder="Password attuale"
             aria-label="Password attuale"
             autoComplete="current-password"
-            className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-rose-400/60"
+            className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-rose-400/60"
           />
           <label className="flex items-start gap-2 text-xs text-slate-300">
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5" />

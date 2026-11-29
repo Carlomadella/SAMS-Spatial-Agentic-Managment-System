@@ -1,6 +1,6 @@
 export default {
   plugins: {
-    tailwindcss: {},
-    autoprefixer: {},
+    // Tailwind 4: il plugin PostCSS è un pacchetto a parte e include già i prefissi (niente autoprefixer).
+    "@tailwindcss/postcss": {},
   },
 };

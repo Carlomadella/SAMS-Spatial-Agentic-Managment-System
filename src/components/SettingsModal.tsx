@@ -7,7 +7,6 @@ import {
   ExternalLink,
   FileText,
   GitBranch,
-  Github,
   KeyRound,
   Loader2,
   Lock,
@@ -21,6 +20,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { Github } from "./icons/Github";
 import { useStore } from "../store/useStore";
 import {
   applyRuntimeStatus,
@@ -491,7 +491,7 @@ export function SettingsModal() {
             ) : (
               <p className="text-[11px] leading-relaxed text-mut">
                 Tutti i task lavorano con questo token
-                {status?.repo ? <> sulla repo <code className="rounded bg-ink-700 px-1 text-slate-300">{status.repo}</code></> : null}.
+                {status?.repo ? <> sulla repo <code className="rounded-sm bg-ink-700 px-1 text-slate-300">{status.repo}</code></> : null}.
                 Senza token gli agenti non hanno strumenti e «Assegna» resta spento.
               </p>
             )}
@@ -510,7 +510,7 @@ export function SettingsModal() {
                 <h4 className="text-[12px] font-semibold text-white">Ambienti</h4>
                 <p className="text-[11px] leading-relaxed text-mut">
                   Ogni ambiente è un branch della repo: i task assegnati in quell&apos;ambiente partono da lì e la PR punta lì.
-                  Vuoto = il branch base solito{status.baseBranch ? <> (<code className="rounded bg-ink-700 px-1 text-slate-300">{status.baseBranch}</code>)</> : null}.
+                  Vuoto = il branch base solito{status.baseBranch ? <> (<code className="rounded-sm bg-ink-700 px-1 text-slate-300">{status.baseBranch}</code>)</> : null}.
                   Non vale per i task indirizzati a un&apos;altra repo.
                 </p>
                 {ENV_FIELDS.map(({ env, key, label, ph }) => (
@@ -597,7 +597,7 @@ export function SettingsModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-3 py-[5vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-3 py-[5vh] backdrop-blur-xs"
       onClick={() => setOpen(false)}
     >
       <div
@@ -817,7 +817,7 @@ function AppearanceSection() {
                 roomTheme === rt.id ? "border-brand/60 bg-brand/15 text-white" : "border-line text-slate-300 hover:bg-ink-800",
               )}
             >
-              <span className="flex shrink-0 overflow-hidden rounded-sm ring-1 ring-black/20" aria-hidden>
+              <span className="flex shrink-0 overflow-hidden rounded-xs ring-1 ring-black/20" aria-hidden>
                 <span className="h-4 w-2.5" style={{ background: rt.wall }} />
                 <span className="h-4 w-2.5" style={{ background: rt.floor }} />
               </span>
@@ -953,7 +953,7 @@ function Toggle({
     >
       <span
         className={cn(
-          "inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform",
+          "inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform",
           checked ? "translate-x-4" : "translate-x-1",
         )}
       />
