@@ -72,3 +72,25 @@ describe("<OnboardingWizard /> — passi giusti per chi entra", () => {
     expect(secondStep()).not.toContain("Collega GitHub");
   });
 });
+
+describe("<OnboardingWizard /> — un solo flusso con il tour facoltativo (collaudo 21/11, 6.1)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useStore.setState({ viewerRole: "owner", backendOnline: true, runtimeReady: true, settingsOpen: false, toolsReady: null, githubAccount: null, tourOpen: false });
+  });
+
+  it("alla fine chiede se fare il giro: «Sì» chiude il benvenuto e apre il tour", () => {
+    secondStep();
+    expect(screen.getByText(/giro dell'interfaccia/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Sì, fammi fare il giro/ }));
+    expect(useStore.getState().tourOpen).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(localStorage.getItem("sams.welcomed")).toBe("1");
+  });
+
+  it("«Inizia» chiude il benvenuto senza far partire il tour", () => {
+    secondStep();
+    fireEvent.click(screen.getByText("Inizia"));
+    expect(useStore.getState().tourOpen).toBe(false);
+  });
+});
