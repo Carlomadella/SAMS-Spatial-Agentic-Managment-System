@@ -56,5 +56,8 @@
     "typescript-eslint": "^8.62.0",
     "vite": "^7.0.0",
     "vitest": "^4.1.9"
+  },
+  "allowScripts": {
+    "esbuild": false
   }
 }
