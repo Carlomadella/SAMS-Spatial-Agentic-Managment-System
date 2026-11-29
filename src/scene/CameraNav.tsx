@@ -26,7 +26,7 @@ interface Flight {
 
 /**
  * Comandi della visuale condivisi da casa e giardino: tastiera (WASD/frecce, Q/E, +/−,
- * 1–9, H, F), volo morbido verso una stanza e confini per il centro della visuale.
+ * 1–9, H/Home, F), volo morbido verso una stanza e confini per il centro della visuale.
  * `onManual` scatta a ogni movimento dell'utente (mouse, touch, rotella, tastiera).
  * Va montato dentro il `<Canvas>`, accanto a `<OrbitControls ref={controlsRef}>`.
  */
@@ -38,6 +38,7 @@ export function CameraNav({
   enabled = true,
   onManual,
   onFollow,
+  homeTick = 0,
 }: {
   controlsRef: React.RefObject<Controls>;
   bounds: Rect;
@@ -48,6 +49,8 @@ export function CameraNav({
   onManual?: () => void;
   /** Tasto F: torna a seguire l'agente. Assente dove non c'è niente da seguire. */
   onFollow?: () => void;
+  /** Cambia a ogni clic su «Vista d'insieme»: si vola alla vista `home`, come col tasto H. */
+  homeTick?: number;
 }) {
   const { camera } = useThree();
   // Tasti tenuti premuti, per codice fisico: così il rilascio torna anche se Shift cambia `key`.
@@ -116,6 +119,16 @@ export function CameraNav({
       heldKeys.clear();
     };
   }, []);
+
+  // Pulsante «Vista d'insieme»: ogni nuovo valore di homeTick fa partire il volo verso `home`.
+  const lastHomeTick = useRef(homeTick);
+  useEffect(() => {
+    if (homeTick === lastHomeTick.current) return;
+    lastHomeTick.current = homeTick;
+    const h = latest.current.home;
+    zoom.current = null;
+    flight.current = { dest: new THREE.Vector3(h.x, h.y, h.z), distance: h.distance };
+  }, [homeTick]);
 
   // Mouse, touch e rotella: conta come movimento manuale solo un vero trascinamento (oltre 6 px)
   // o la rotella. Un clic fermo (selezionare un agente, mandarlo sul pavimento) non sgancia il segui.
