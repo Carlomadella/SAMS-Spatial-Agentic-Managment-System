@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { suggestNewAgent, useStore } from "../store/useStore";
 import { AGENT_HEX } from "../types";
-import { AGENT_ROLES } from "./AgentInspector";
+import { cleanRole, roleSuggestions } from "../lib/agentRoles";
 import { AGENT_TEMPLATES, findTemplate } from "../lib/agentTemplates";
 
 /** Stesso tetto dell'inspector per le istruzioni permanenti. */
@@ -54,7 +54,7 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
   function create() {
     addAgent(suggested.color, {
       name: name.trim() || suggested.name,
-      role,
+      role: cleanRole(role),
       ...(preset ? { model: preset.model, instructions: rules, presetId: preset.id } : {}),
     });
     close();
@@ -132,14 +132,22 @@ function NewAgentForm({ color }: { color?: Parameters<typeof suggestNewAgent>[1]
           </label>
           <label className="block">
             <span className="mb-1 block text-[11px] font-medium text-mut">Ruolo</span>
-            <select value={role} onChange={(e) => setRole(e.target.value)} className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50">
-              {AGENT_ROLES.map((r) => (
-                <option key={r.id} value={r.id}>{r.label}</option>
+            <input
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              list="sams-new-agent-roles"
+              maxLength={40}
+              placeholder="Generalist"
+              className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50"
+            />
+            <datalist id="sams-new-agent-roles">
+              {roleSuggestions(AGENT_TEMPLATES).map((r) => (
+                <option key={r} value={r} />
               ))}
-            </select>
+            </datalist>
           </label>
           <p className="-mt-2 text-[11px] leading-snug text-mut">
-            {AGENT_ROLES.find((r) => r.id === role)?.desc}
+            Un&apos;etichetta: scegline una o scrivila tu. Gli altri agenti la usano per passargli il lavoro; cosa fa davvero lo decidono le sue regole.
           </p>
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={close} className="btn h-8 px-3 text-[12px]">Annulla</button>

@@ -31,3 +31,27 @@ export function canonicalRole(role: string): string {
   const r = role.trim();
   return ALIASES[r.toLowerCase()] ?? r;
 }
+
+/** Lunghezza massima di un ruolo (come ROLE_CAP dei passaggi di lavoro). */
+const ROLE_MAX = 40;
+
+/**
+ * Il ruolo è un'etichetta libera (collaudo 21/11, 6.4 B): si scrive o si sceglie. Qui il
+ * valore da salvare, senza spazi ai lati e al massimo 40 caratteri; vuoto vale Generalist.
+ */
+export function cleanRole(input: string): string {
+  return input.trim().slice(0, ROLE_MAX).trim() || "Generalist";
+}
+
+/** I suggerimenti per il campo Ruolo: i 5 ruoli e i nomi dei preimpostati, senza doppioni. */
+export function roleSuggestions(templates: ReadonlyArray<{ name: string }>): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const r of [...AGENT_ROLE_IDS, ...templates.map((t) => t.name)]) {
+    const k = r.trim().toLowerCase();
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(r.trim());
+  }
+  return out;
+}

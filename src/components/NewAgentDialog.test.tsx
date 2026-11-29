@@ -53,6 +53,15 @@ describe("<NewAgentDialog />", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("il ruolo si scrive liberamente (collaudo 21/11, 6.4 B)", () => {
+    useStore.getState().openNewAgent();
+    render(<NewAgentDialog />);
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Sim-Ricerca" } });
+    fireEvent.change(screen.getByLabelText("Ruolo"), { target: { value: "  Ricercatore  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Crea" }));
+    expect(useStore.getState().agents.find((a) => a.name === "Sim-Ricerca")).toMatchObject({ role: "Ricercatore" });
+  });
+
   it("propone un nome libero e rispetta il colore chiesto", () => {
     useStore.getState().openNewAgent("purple");
     render(<NewAgentDialog />);
@@ -89,7 +98,7 @@ describe("<NewAgentDialog />", () => {
     render(<NewAgentDialog />);
     fireEvent.change(screen.getByLabelText("Parti da"), { target: { value: "reviewer" } });
     expect(screen.getByText(/annota bug, stile e sicurezza/)).toBeTruthy();
-    expect((screen.getByLabelText("Ruolo") as HTMLSelectElement).value).toBe("Revisore");
+    expect((screen.getByLabelText("Ruolo") as HTMLInputElement).value).toBe("Revisore");
     const rules = screen.getByLabelText(/Regole/) as HTMLTextAreaElement;
     expect(rules.value).toContain("gh_comment_pr");
     fireEvent.change(rules, { target: { value: "Rivedi e correggi tu stesso." } });

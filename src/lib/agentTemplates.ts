@@ -12,7 +12,7 @@ export interface AgentTemplate {
   emoji: string;
   /** Breve descrizione di cosa fa l'agente con questo template. */
   description: string;
-  /** Uno dei ruoli noti (vedi AGENT_ROLES nell'inspector). */
+  /** Il ruolo proposto: un'etichetta libera (vedi cleanRole in lib/agentRoles). */
   role: string;
   /** Etichetta del modello (es. "Claude Opus"). */
   model: string;

@@ -12,6 +12,7 @@ import { cn } from "../lib/utils";
 import { approveChanges, assignRemote, backendEnabled, cancelRemote, clearMemory, fetchMemory, fetchPending, rejectChanges, type MemoryEntry } from "../lib/backend";
 import { SAMS_REPO, META_IDEAS, isValidRepo, metaRepo, resolveTaskRepo, buildMetaTask } from "../lib/metaAgent";
 import { AGENT_TEMPLATES, findTemplate, parseTemplate, serializeTemplate, templateFromAgent } from "../lib/agentTemplates";
+import { cleanRole, roleSuggestions } from "../lib/agentRoles";
 import { hasUnfilledPlaceholders } from "../lib/validation";
 import { canAssign, canDeleteAgents } from "../lib/roleUi";
 import { useAssignBlock } from "../lib/assignGate";
@@ -38,15 +39,42 @@ const MOOD_LABEL: Record<string, string> = {
   frustrated: "frustrato",
 };
 
-export const AGENT_ROLES = [ // stessi id di AGENT_ROLE_IDS in lib/agentRoles
-  // Il ruolo è un'etichetta (serve al passaggio di lavoro "al Tester…"): cosa fa
-  // davvero l'agente lo decidono le sue istruzioni permanenti.
-  { id: "Generalist", label: "Generalista", desc: "Etichetta: cosa fa l'agente lo decidono le sue regole" },
-  { id: "Revisore", label: "Revisore", desc: "Etichetta: gli altri agenti gli passano le revisioni; cosa fa lo decidono le sue regole" },
-  { id: "Tester", label: "Tester", desc: "Etichetta: gli altri agenti gli passano i test; cosa fa lo decidono le sue regole" },
-  { id: "Documentatore", label: "Documentatore", desc: "Etichetta: gli altri agenti gli passano la documentazione; cosa fa lo decidono le sue regole" },
-  { id: "Architetto", label: "Architetto", desc: "Etichetta: gli altri agenti gli passano i piani; cosa fa lo decidono le sue regole" },
-];
+/**
+ * Il ruolo nell'inspector (collaudo 21/11, 6.4 B): un'etichetta libera, scritta o scelta
+ * dai suggerimenti (i 5 ruoli e i nomi dei preimpostati). Si salva uscendo dal campo o con
+ * Invio; cosa fa davvero l'agente lo decidono le sue istruzioni permanenti.
+ */
+function RoleChip({ agentId, role, onSave }: { agentId: string; role: string; onSave: (id: string, role: string) => void }) {
+  const [draft, setDraft] = useState(role);
+  const save = () => {
+    const next = cleanRole(draft);
+    setDraft(next);
+    if (next !== role) onSave(agentId, next);
+  };
+  return (
+    <>
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+        list="sams-agent-roles"
+        maxLength={40}
+        aria-label="Ruolo dell'agente"
+        title="Ruolo dell'agente: un'etichetta che gli altri agenti usano per passargli il lavoro. Cosa fa lo decidono le Istruzioni permanenti"
+        style={{ width: `${Math.max(draft.length, 6) + 3}ch` }}
+        className="chip border border-line bg-ink-700 text-slate-300 outline-hidden focus:border-brand/50"
+      />
+      <datalist id="sams-agent-roles">
+        {roleSuggestions(AGENT_TEMPLATES).map((r) => (
+          <option key={r} value={r} />
+        ))}
+      </datalist>
+    </>
+  );
+}
 
 export function AgentInspector() {
   const agent = useSelectedAgent();
@@ -199,18 +227,7 @@ export function AgentInspector() {
         <span className="chip bg-ink-700 text-slate-300" title="Modello usato dal runtime">
           {runtimeModel || agent.model}
         </span>
-        <select
-          value={agent.role}
-          onChange={(e) => setRole(agent.id, e.target.value)}
-          title="Ruolo agente: è solo un'etichetta. Cosa fa l'agente lo decidono le Istruzioni permanenti"
-          className="chip cursor-pointer border border-line bg-ink-700 text-slate-300 outline-hidden focus:border-brand/50"
-        >
-          {AGENT_ROLES.map((r) => (
-            <option key={r.id} value={r.id} className="bg-ink-800">
-              {r.label}
-            </option>
-          ))}
-        </select>
+        <RoleChip key={agent.id} agentId={agent.id} role={agent.role} onSave={setRole} />
         <span className={cn("chip bg-ink-800", meta.text)}>
           <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} /> {meta.label}
         </span>
