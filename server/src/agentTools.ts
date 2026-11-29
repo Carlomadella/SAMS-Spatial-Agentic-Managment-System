@@ -54,6 +54,7 @@ import type { PendingFile, WireEvent } from "./types";
 import { throwIfCancelled } from "./taskRuns";
 import { noteToolStep } from "./checkpointLive";
 import { askPermission, currentMode, describeCall, groupLabel, groupOfTool, newRequestId, type Permissions } from "./permissions";
+import { currentScope, outsideScope, type WriteScope } from "./writeScope";
 import { checkFile } from "./fileChecks";
 import { filesFromTarball, searchFiles, TARBALL_MAX_BYTES, type RepoFile } from "./repoSearch";
 import { decideWorkflow } from "./workflowGuard";
@@ -544,6 +545,8 @@ export interface ToolContext {
   mergeRequest?: { prNumber: number; method: "merge" | "squash" | "rebase"; headSha: string; headRef: string; baseRef: string; title: string };
   /** permessi per gruppo di strumenti (idea 2); assenti = nessun controllo (test, vecchi percorsi) */
   perms?: Permissions;
+  /** percorsi di scrittura dell'agente letti all'avvio (design 29/11); assenti = nessun limite */
+  writeScope?: WriteScope;
   /** archivio del branch già scaricato per gh_search_code; si butta a ogni scrittura */
   searchCache?: { ref: string; files: RepoFile[] };
   /** workflow chiesto con l'approvazione obbligatoria: parte solo quando una persona approva */
@@ -863,6 +866,7 @@ function pathsOfWrite(name: string, args: Record<string, unknown>): string[] {
 }
 
 export const WORKFLOW_FILES_LABEL = "File della CI (.github/workflows)";
+export const OUT_OF_SCOPE_LABEL = "Fuori dai percorsi permessi";
 
 export async function permissionGate(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<string | null> {
   const group = groupOfTool(name);
@@ -874,13 +878,21 @@ export async function permissionGate(name: string, args: Record<string, unknown>
   // già in attesa di approvazione, la persona lo vede lì e non serve chiedere due volte.
   const ciFiles = group === "write" && mode === "allow" && !mustStage(ctx) && pathsOfWrite(name, args).some(isWorkflowPath);
   if (ciFiles) mode = "ask";
+  // Percorsi di scrittura (design 29/11): fuori da quelli permessi si chiede, anche con
+  // «Scrivere» su Consentito; con le scritture in attesa di approvazione non si chiede due volte.
+  const scope = group === "write" && mode !== "off" && !mustStage(ctx) ? currentScope(agentId, ctx.writeScope) : undefined;
+  const outside = scope ? outsideScope(pathsOfWrite(name, args), scope) : [];
+  if (outside.length) mode = "ask";
   if (mode === "allow") return null;
-  const label = ciFiles ? WORKFLOW_FILES_LABEL : groupLabel(group);
+  const label = outside.length ? OUT_OF_SCOPE_LABEL : ciFiles ? WORKFLOW_FILES_LABEL : groupLabel(group);
   if (mode === "off") {
     emit({ agentId, agentName, level: "WARN", message: `${name} rifiutato: il gruppo «${label}» è spento per questo agente` });
     return `ERRORE: il gruppo di strumenti «${label}» è spento per questo agente: non puoi usare ${name}. Prosegui senza, o spiega nel riassunto cosa serve.`;
   }
-  const detail = describeCall(name, args);
+  const call = describeCall(name, args);
+  const detail = !outside.length
+    ? call
+    : `${scope!.unreadable ? "Percorsi permessi non letti dal database. " : ""}Fuori dai percorsi: ${outside.slice(0, 20).join(", ")}${outside.length > 20 ? ` (+${outside.length - 20})` : ""} — ${call}`;
   const since = Date.now();
   const id = newRequestId();
   emit({
@@ -895,7 +907,8 @@ export async function permissionGate(name: string, args: Record<string, unknown>
     return `ERRORE: richiesta di permesso annullata. Non usare ${name}.`;
   }
   if (outcome === "always") {
-    // per i file della CI «sempre» vale per gli altri file: il prossimo workflow chiede di nuovo
+    // per i file della CI e quelli fuori percorso «sempre» vale per il gruppo, non toglie i
+    // limiti: il prossimo workflow o file fuori percorso chiede di nuovo
     ctx.perms[group] = "allow";
     emit({ agentId, agentName, level: "INFO", message: `Permesso «${label}» concesso per sempre` });
     return null;

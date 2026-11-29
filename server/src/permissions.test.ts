@@ -17,7 +17,8 @@ import {
   setPermission,
   type PermissionRequest,
 } from "./permissions";
-import { isWorkflowPath, permissionGate, type ToolContext } from "./agentTools";
+import { isWorkflowPath, OUT_OF_SCOPE_LABEL, permissionGate, type ToolContext } from "./agentTools";
+import { noteLiveScope, resetLiveScopes } from "./writeScope";
 import { beginRun, endRun, requestCancel, TaskCancelledError } from "./taskRuns";
 
 const req = (agentId = "a", id = "r1"): PermissionRequest => ({ id, agentId, agentName: "Blue", group: "read", groupLabel: "Leggere", tool: "gh_read_file", detail: "gh_read_file: x.ts", since: 1 });
@@ -25,6 +26,7 @@ const req = (agentId = "a", id = "r1"): PermissionRequest => ({ id, agentId, age
 afterEach(() => {
   cancelPermission("a");
   resetLiveModes();
+  resetLiveScopes();
   vi.useRealTimers();
 });
 
@@ -249,6 +251,98 @@ describe("permissionGate", () => {
     it("con «Scrivere» spento resta spento", async () => {
       const c = ctx({ ...defaultPermissions(), write: "off" });
       expect(await permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "x" }, c)).toMatch(/spento/);
+    });
+  });
+
+  // Percorsi di scrittura (design 29/11): fuori dai percorsi permessi l'agente chiede prima.
+  describe("percorsi di scrittura", () => {
+    const allowWrite = () => ({ ...defaultPermissions(), write: "allow" as const });
+    const withScope = (perms: ToolContext["perms"], writeScope: ToolContext["writeScope"]) => ({ ...ctx(perms), writeScope });
+
+    it("con «Scrivere» su Consentito un file fuori percorso chiede, e il dettaglio dice quali file", async () => {
+      const c = withScope(allowWrite(), { allow: ["docs/"], deny: [] });
+      const p = permissionGate("gh_write_files", { files: [{ path: "docs/a.md", content: "x" }, { path: "README.md", content: "y" }] }, c);
+      await Promise.resolve();
+      const r = pendingPermission("a");
+      expect(r).toMatchObject({ group: "write", groupLabel: OUT_OF_SCOPE_LABEL, tool: "gh_write_files" });
+      expect(r!.detail).toContain("Fuori dai percorsi: README.md");
+      expect(r!.detail).not.toContain("Fuori dai percorsi: docs/a.md");
+      answerPermission("a", r!.id, "once");
+      expect(await p).toBeNull();
+    });
+
+    it("dentro i percorsi non chiede", async () => {
+      const c = withScope(allowWrite(), { allow: ["docs/"], deny: ["docs/private/"] });
+      expect(await permissionGate("gh_write_file", { path: "docs/a.md", content: "x" }, c)).toBeNull();
+      expect(pendingPermission("a")).toBeNull();
+    });
+
+    it("vale per eliminare e per i percorsi vietati", async () => {
+      const c = withScope(allowWrite(), { allow: [], deny: ["README.md"] });
+      const p = permissionGate("gh_delete_files", { paths: ["README.md"] }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")).toMatchObject({ groupLabel: OUT_OF_SCOPE_LABEL, tool: "gh_delete_files" });
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      expect(await p).toMatch(/non concesso/);
+    });
+
+    it("con «Chiedi prima» la richiesta dice che il file è fuori percorso", async () => {
+      const c = withScope(defaultPermissions(), { allow: ["docs/"], deny: [] });
+      const p = permissionGate("gh_write_file", { path: "src/a.ts", content: "x" }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")).toMatchObject({ groupLabel: OUT_OF_SCOPE_LABEL });
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      await p;
+    });
+
+    it("con l'approvazione obbligatoria non chiede due volte", async () => {
+      const c = { ...withScope(allowWrite(), { allow: ["docs/"], deny: [] }), requireApproval: true };
+      expect(await permissionGate("gh_write_file", { path: "src/a.ts", content: "x" }, c)).toBeNull();
+      expect(pendingPermission("a")).toBeNull();
+    });
+
+    it("con «Scrivere» spento resta spento", async () => {
+      const c = withScope({ ...defaultPermissions(), write: "off" }, { allow: ["docs/"], deny: [] });
+      expect(await permissionGate("gh_write_file", { path: "src/a.ts", content: "x" }, c)).toMatch(/spento/);
+    });
+
+    it("«Approva sempre» non toglie i limiti: il prossimo file fuori chiede di nuovo", async () => {
+      const c = withScope(allowWrite(), { allow: ["docs/"], deny: [] });
+      const p = permissionGate("gh_write_file", { path: "src/a.ts", content: "x" }, c);
+      await Promise.resolve();
+      answerPermission("a", pendingPermission("a")!.id, "always");
+      expect(await p).toBeNull();
+      expect(await permissionGate("gh_write_file", { path: "docs/b.md", content: "x" }, c)).toBeNull();
+      const q = permissionGate("gh_write_file", { path: "src/b.ts", content: "y" }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")?.groupLabel).toBe(OUT_OF_SCOPE_LABEL);
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      await q;
+    });
+
+    it("limiti non letti dal database: ogni scrittura chiede", async () => {
+      const c = withScope(allowWrite(), { allow: [], deny: [], unreadable: true });
+      const p = permissionGate("gh_write_file", { path: "docs/a.md", content: "x" }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")?.groupLabel).toBe(OUT_OF_SCOPE_LABEL);
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      await p;
+    });
+
+    it("un cambio dei percorsi a task in corso vale subito", async () => {
+      const c = withScope(allowWrite(), undefined);
+      expect(await permissionGate("gh_write_file", { path: "src/a.ts", content: "x" }, c)).toBeNull();
+      noteLiveScope("a", { allow: ["docs/"], deny: [] });
+      const p = permissionGate("gh_write_file", { path: "src/a.ts", content: "x" }, c);
+      await Promise.resolve();
+      expect(pendingPermission("a")?.groupLabel).toBe(OUT_OF_SCOPE_LABEL);
+      answerPermission("a", pendingPermission("a")!.id, "deny");
+      await p;
+    });
+
+    it("le letture non guardano i percorsi", async () => {
+      const c = withScope({ ...defaultPermissions(), read: "allow" }, { allow: ["docs/"], deny: [] });
+      expect(await permissionGate("gh_read_file", { path: "src/a.ts" }, c)).toBeNull();
     });
   });
 

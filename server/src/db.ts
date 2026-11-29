@@ -14,6 +14,7 @@ import { ensureQueueColumns } from "./taskQueue";
 import { ensureCheckpointTables } from "./checkpoints";
 import { configOf, deleteVersions, ensureAgentVersionTables, recordConfigVersion, sameConfig } from "./agentVersions";
 import { ensurePermissionTables } from "./permissions";
+import { deleteWriteScope, ensureWriteScopeTable } from "./writeScope";
 import { ensureUsageTables } from "./usage";
 
 /**
@@ -399,6 +400,7 @@ export async function migrate(db: SqlDriver): Promise<SqlDriver> {
   await ensureCheckpointTables(db);
   await ensureAgentVersionTables(db);
   await ensurePermissionTables(db);
+  await ensureWriteScopeTable(db);
   await ensureUsageTables(db);
   await ensureUserColumns(db);
   await migrateWorldAgents(db);
@@ -835,6 +837,7 @@ export async function saveWorldAgents(
           [now, now, id],
         );
         await deleteVersions(tx, id);
+        await deleteWriteScope(tx, id);
         changed = true;
       }
     }
@@ -862,6 +865,7 @@ export async function tombstoneWorldAgent(db: SqlDriver, id: string): Promise<Wo
     );
     const changed = res.changes > 0;
     await deleteVersions(tx, id); // un agente cancellato non lascia in giro le sue istruzioni
+    await deleteWriteScope(tx, id); // né i suoi percorsi di scrittura
     const { version, updatedAt } = changed ? await bumpWorldVersion(tx) : await loadWorldVersion(tx);
     return { agents: await loadWorldAgents(tx), version, updatedAt, changed };
   });

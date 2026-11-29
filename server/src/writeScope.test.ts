@@ -1,5 +1,19 @@
-import { describe, expect, it } from "vitest";
-import { matchesPattern, outsideScope, scopeHasLimits, validateScope } from "./writeScope";
+import { afterEach, describe, expect, it } from "vitest";
+import { composeSystem } from "./agent";
+import { openDb, tombstoneWorldAgent } from "./db";
+import {
+  currentScope,
+  deleteWriteScope,
+  loadWriteScope,
+  matchesPattern,
+  noteLiveScope,
+  outsideScope,
+  resetLiveScopes,
+  saveWriteScope,
+  scopeHasLimits,
+  scopePromptLine,
+  validateScope,
+} from "./writeScope";
 
 describe("percorsi di scrittura — confronto", () => {
   it("cartella/ copre tutto quello che c'è dentro, a ogni livello", () => {
@@ -18,6 +32,14 @@ describe("percorsi di scrittura — confronto", () => {
     expect(matchesPattern("__tests__/a.ts", "**/__tests__/**")).toBe(true);
     expect(matchesPattern("src/a.test.ts", "**/*.test.*")).toBe(true);
     expect(matchesPattern("src/atest.ts", "**/*.test.*")).toBe(false);
+  });
+
+  it("una cartella con asterischi copre tutto quello che c'è dentro", () => {
+    expect(matchesPattern("src/api/a.ts", "src/*/")).toBe(true);
+    expect(matchesPattern("src/api/x/a.ts", "src/*/")).toBe(true);
+    expect(matchesPattern("src/a.ts", "src/*/")).toBe(false);
+    expect(matchesPattern("pkg/x/test/a.ts", "**/test/")).toBe(true);
+    expect(outsideScope(["src/api/a.ts"], { allow: [], deny: ["src/*/"] })).toEqual(["src/api/a.ts"]);
   });
 
   it("* = qualunque nome dentro un solo livello", () => {
@@ -121,5 +143,49 @@ describe("percorsi di scrittura — validazione", () => {
   it("rifiuta elenchi che non sono liste di testi", () => {
     expect(validateScope({ allow: "docs/" }).ok).toBe(false);
     expect(validateScope({ deny: [3] }).ok).toBe(false);
+  });
+});
+
+describe("percorsi di scrittura — database e stato dal vivo", () => {
+  afterEach(() => resetLiveScopes());
+
+  it("mai salvati: elenchi vuoti; poi si salvano, si sovrascrivono e si rileggono con chi e quando", async () => {
+    const db = await openDb(":memory:");
+    expect(await loadWriteScope(db, "a")).toEqual({ allow: [], deny: [], updatedBy: "", updatedAt: 0 });
+    await saveWriteScope(db, "a", { allow: ["docs/"], deny: ["README.md"] }, "Carlo (owner)", 5);
+    expect(await loadWriteScope(db, "a")).toEqual({ allow: ["docs/"], deny: ["README.md"], updatedBy: "Carlo (owner)", updatedAt: 5 });
+    await saveWriteScope(db, "a", { allow: [], deny: ["x/"] }, "Anna (editor)", 6);
+    expect(await loadWriteScope(db, "a")).toEqual({ allow: [], deny: ["x/"], updatedBy: "Anna (editor)", updatedAt: 6 });
+    expect((await loadWriteScope(db, "b")).allow).toEqual([]);
+  });
+
+  it("si cancellano con l'agente", async () => {
+    const db = await openDb(":memory:");
+    await saveWriteScope(db, "a", { allow: ["docs/"], deny: [] }, "Carlo", 5);
+    await deleteWriteScope(db, "a");
+    expect((await loadWriteScope(db, "a")).allow).toEqual([]);
+    await saveWriteScope(db, "a", { allow: ["docs/"], deny: [] }, "Carlo", 5);
+    await tombstoneWorldAgent(db, "a");
+    expect((await loadWriteScope(db, "a")).allow).toEqual([]);
+  });
+
+  it("un cambio dal vivo vale subito anche per il task partito prima", () => {
+    const atStart = { allow: ["docs/"], deny: [] };
+    expect(currentScope("a", atStart)).toEqual(atStart);
+    noteLiveScope("a", { allow: [], deny: ["src/"] });
+    expect(currentScope("a", atStart)).toEqual({ allow: [], deny: ["src/"] });
+    expect(currentScope("b", atStart)).toEqual(atStart);
+  });
+
+  it("riga del prompt solo se ci sono limiti", () => {
+    expect(scopePromptLine(undefined)).toBe("");
+    expect(scopePromptLine({ allow: [], deny: [] })).toBe("");
+    const both = scopePromptLine({ allow: ["docs/", "**/*.md"], deny: ["README.md"] });
+    expect(both).toContain("Puoi scrivere solo in: docs/, **/*.md; mai in: README.md.");
+    expect(both).toContain("Fuori da questi percorsi devi chiedere il permesso");
+    expect(scopePromptLine({ allow: [], deny: ["README.md"] })).toContain("Non puoi scrivere in: README.md.");
+    expect(scopePromptLine({ allow: ["docs/"], deny: [] })).toContain("Puoi scrivere solo in: docs/.");
+    expect(composeSystem({ agentName: "X", notionEnabled: false, repoEnabled: true, writeScope: { allow: ["docs/"], deny: [] } })).toContain("Puoi scrivere solo in: docs/.");
+    expect(composeSystem({ agentName: "X", notionEnabled: false, repoEnabled: true })).not.toContain("Puoi scrivere solo in");
   });
 });
