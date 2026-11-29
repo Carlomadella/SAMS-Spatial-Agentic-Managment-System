@@ -14,10 +14,11 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.104.2",
-    "@google/genai": "^2.8.0",
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@google/genai": "^3.6.1",
+    "@typescript/typescript6": "^6.0.2",
     "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.10",
     "express": "^5.2.1",
     "mysql2": "^3.22.5",
     "nodemailer": "^10.6.1"
@@ -25,12 +26,12 @@
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/node": "^25.9.3",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.1",
-    "@vitest/coverage-v8": "^4.1.9",
+    "@vitest/coverage-v8": "^5.1.2",
     "tsx": "^4.22.4",
-    "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "esbuild": false,

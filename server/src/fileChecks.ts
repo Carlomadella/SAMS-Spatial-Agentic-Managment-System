@@ -45,14 +45,14 @@ function checkJson(text: string): string | null {
 // aveva `const getRoomById` e `export function getRoomById`). Non vede import tra file,
 // tipi o dipendenze: per quelli serve una build vera.
 
-type TS = typeof import("typescript");
+type TS = typeof import("@typescript/typescript6");
 let tsModule: TS | null | undefined;
 
 /** TypeScript caricato alla prima occorrenza (in memoria solo se serve); null se manca. */
 function loadTs(): TS | null {
   if (tsModule === undefined) {
     try {
-      tsModule = createRequire(import.meta.url)("typescript") as TS;
+      tsModule = createRequire(import.meta.url)("@typescript/typescript6") as TS;
     } catch {
       tsModule = null;
     }
@@ -63,14 +63,14 @@ function loadTs(): TS | null {
 const SCRIPT_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const MAX_PROBLEMS = 3;
 
-function scriptKind(ts: TS, p: string): import("typescript").ScriptKind {
+function scriptKind(ts: TS, p: string): import("@typescript/typescript6").ScriptKind {
   if (p.endsWith(".tsx")) return ts.ScriptKind.TSX;
   if (/\.(ts|mts|cts)$/.test(p)) return ts.ScriptKind.TS;
   // nei .js si scrive spesso JSX (React): lo si accetta
   return p.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.JS;
 }
 
-function hasModifier(node: import("typescript").Node, ts: TS, kind: import("typescript").SyntaxKind): boolean {
+function hasModifier(node: import("@typescript/typescript6").Node, ts: TS, kind: import("@typescript/typescript6").SyntaxKind): boolean {
   return (ts.canHaveModifiers(node) ? ts.getModifiers(node) ?? [] : []).some((m) => m.kind === kind);
 }
 
@@ -80,9 +80,9 @@ function hasModifier(node: import("typescript").Node, ts: TS, kind: import("type
  * fuori le fusioni lecite (interface, namespace, enum, overload, var ripetuti) e le
  * dichiarazioni `declare`.
  */
-function topLevelValueNames(ts: TS, sf: import("typescript").SourceFile): Array<{ name: string; line: number; kind: "var" | "other" }> {
+function topLevelValueNames(ts: TS, sf: import("@typescript/typescript6").SourceFile): Array<{ name: string; line: number; kind: "var" | "other" }> {
   const out: Array<{ name: string; line: number; kind: "var" | "other" }> = [];
-  const lineOf = (n: import("typescript").Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+  const lineOf = (n: import("@typescript/typescript6").Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
   for (const st of sf.statements) {
     if (hasModifier(st, ts, ts.SyntaxKind.DeclareKeyword)) continue;
     if (ts.isVariableStatement(st)) {
