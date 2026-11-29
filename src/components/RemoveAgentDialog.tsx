@@ -48,7 +48,7 @@ export function RemoveAgentDialog() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-3 py-[18vh] backdrop-blur-sm" onClick={cancel}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-3 py-[18vh] backdrop-blur-xs" onClick={cancel}>
       <div
         role="dialog"
         aria-modal="true"

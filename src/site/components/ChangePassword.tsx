@@ -53,7 +53,7 @@ export function ChangePassword() {
             onChange={(e) => setOld(e.target.value)}
             placeholder="Password attuale"
             autoComplete="current-password"
-            className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60"
+            className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60"
           />
           <input
             type="password"
@@ -62,7 +62,7 @@ export function ChangePassword() {
             placeholder="Nuova password"
             autoComplete="new-password"
             aria-describedby="pw-hint"
-            className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60"
+            className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60"
           />
           <PasswordHint id="pw-hint" value={newPassword} />
           <div className="mt-1 flex items-center gap-2">

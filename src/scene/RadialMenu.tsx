@@ -50,7 +50,7 @@ export function RadialMenu({
             }}
             className={[
               "pointer-events-auto absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full",
-              "border backdrop-blur transition-all hover:scale-110",
+              "border backdrop-blur-sm transition-all hover:scale-110",
               item.danger
                 ? "border-rose-400/40 bg-rose-500/20 text-rose-200 hover:bg-rose-500/40"
                 : "border-white/15 bg-ink-800/90 text-slate-200 hover:bg-ink-600 hover:text-white",

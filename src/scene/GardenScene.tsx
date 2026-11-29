@@ -614,7 +614,7 @@ function MiniGarden({
       <Html position={[0, 1.7 * scaleMul + 0.4, 0]} center distanceFactor={11} zIndexRange={[30, 10]}>
         <button
           onClick={() => onSelectUser(g.user)}
-          className="pointer-events-auto select-none whitespace-nowrap rounded-full border border-emerald-700/20 bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 shadow-sm transition hover:bg-white"
+          className="pointer-events-auto select-none whitespace-nowrap rounded-full border border-emerald-700/20 bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 shadow-xs transition hover:bg-white"
         >
           {g.user} · {g.waterings}💧
         </button>

@@ -176,7 +176,7 @@ export function ReviewDepartment() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-4 py-[4vh] backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-4 py-[4vh] backdrop-blur-xs"
       onClick={close}
     >
       <div
@@ -218,7 +218,7 @@ export function ReviewDepartment() {
                     )}
                   >
                     <div className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-100">
-                      {it.mainGate && <span className="rounded bg-rose-500/20 px-1 text-[10px] text-rose-200">principale</span>}
+                      {it.mainGate && <span className="rounded-sm bg-rose-500/20 px-1 text-[10px] text-rose-200">principale</span>}
                       <span className="truncate">{it.agentName}</span>
                     </div>
                     <div className="mt-0.5 line-clamp-2 text-[11px] text-slate-300">{it.title}</div>
@@ -355,7 +355,7 @@ export function ReviewDepartment() {
                             <div key={i} className="rounded-md border border-line bg-ink-800 p-2">
                               <div className="flex items-center gap-1.5 text-[11px] text-mut">
                                 <MessageSquare size={11} /> {c.author} · {c.kind}{c.path ? ` su ${c.path}` : ""} · {when(c.date)}
-                                {!c.trusted && <span className="rounded bg-amber-500/20 px-1 text-amber-200">esterno al repository</span>}
+                                {!c.trusted && <span className="rounded-sm bg-amber-500/20 px-1 text-amber-200">esterno al repository</span>}
                               </div>
                               <p className="mt-1 whitespace-pre-wrap text-[12px] text-slate-200">{c.body}</p>
                             </div>
@@ -389,7 +389,7 @@ export function ReviewDepartment() {
                     onChange={(e) => setNote(e.target.value)}
                     rows={2}
                     placeholder="Cosa va cambiato prima di confermare…"
-                    className="w-full resize-y rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-brand/50"
+                    className="w-full resize-y rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden focus:border-brand/50"
                   />
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button onClick={confirm} disabled={busy || detail.prMoved} className="btn btn-primary">

@@ -81,7 +81,7 @@ export function ReplayPanel() {
         <select
           value={replay.agentId ?? ""}
           onChange={(e) => setAgentId(e.target.value)}
-          className="rounded border border-line bg-ink-800 px-1.5 py-0.5 text-[11px] text-slate-200 outline-none"
+          className="rounded-sm border border-line bg-ink-800 px-1.5 py-0.5 text-[11px] text-slate-200 outline-hidden"
         >
           {replays.map((r) => (
             <option key={r.agentId} value={r.agentId ?? ""}>
@@ -103,7 +103,7 @@ export function ReplayPanel() {
         </button>
         <button
           onClick={() => { setCursor(0); setPlaying(false); }}
-          className="flex h-6 w-6 items-center justify-center rounded text-mut hover:bg-ink-700 hover:text-slate-300"
+          className="flex h-6 w-6 items-center justify-center rounded-sm text-mut hover:bg-ink-700 hover:text-slate-300"
           title="Riavvolgi"
         >
           <RotateCcw size={13} />

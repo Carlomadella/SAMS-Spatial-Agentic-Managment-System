@@ -223,7 +223,7 @@ function GardenDoor() {
         </mesh>
       </group>
       <Html position={[0, 2.78, 0.2]} center distanceFactor={11} zIndexRange={[40, 20]} pointerEvents="none">
-        <div className="pointer-events-none select-none whitespace-nowrap rounded-full border border-emerald-600/30 bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 shadow-sm">
+        <div className="pointer-events-none select-none whitespace-nowrap rounded-full border border-emerald-600/30 bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 shadow-xs">
           🌿 Commit Garden — entra
         </div>
       </Html>
@@ -257,7 +257,7 @@ function Interactable({
       {children}
       {hover && (
         <Html position={[0, 0.5, 0]} center distanceFactor={9} zIndexRange={[40, 20]} pointerEvents="none">
-          <div className="pointer-events-none select-none whitespace-nowrap rounded-full border border-amber-500/40 bg-white/85 px-2 py-0.5 text-[10px] font-semibold text-amber-800 shadow-sm">
+          <div className="pointer-events-none select-none whitespace-nowrap rounded-full border border-amber-500/40 bg-white/85 px-2 py-0.5 text-[10px] font-semibold text-amber-800 shadow-xs">
             {title}
           </div>
         </Html>
@@ -534,7 +534,7 @@ function RemoteCursor({ cursor }: { cursor: LiveCursor }) {
       </mesh>
       <Html position={[0.18, 0.02, -0.3]} center distanceFactor={11} pointerEvents="none" zIndexRange={[55, 35]}>
         <div
-          className="pointer-events-none -translate-y-1 select-none whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-white shadow"
+          className="pointer-events-none -translate-y-1 select-none whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm"
           style={{ background: color }}
         >
           {cursor.name}
@@ -711,7 +711,7 @@ function SceneContents() {
         queue={
           /* TV del Salotto — la lavagna "in coda": i task in attesa di tutti gli agenti */
           <Html position={[-18.9, 1.55, 6.6]} center distanceFactor={7} zIndexRange={[8, 0]} pointerEvents="none">
-            <div className="pointer-events-none w-[200px] select-none overflow-hidden rounded-sm bg-[#080d14] p-1.5 font-mono text-green-400 shadow-inner ring-1 ring-inset ring-green-900/40">
+            <div className="pointer-events-none w-[200px] select-none overflow-hidden rounded-xs bg-[#080d14] p-1.5 font-mono text-green-400 shadow-inner ring-1 ring-inset ring-green-900/40">
               <div className="mb-1 flex items-center justify-between text-[8px] uppercase tracking-widest text-green-700">
                 <span>◉ in coda</span>
                 <span>{queue.length}</span>

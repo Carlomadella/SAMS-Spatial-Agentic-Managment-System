@@ -89,7 +89,7 @@ function RoomSign({ id }: { id: RoomId }) {
         type="button"
         onClick={onClick}
         title="Con un agente selezionato: mandalo qui"
-        className="select-none whitespace-nowrap rounded-md border border-black/20 bg-white/90 px-2 py-0.5 text-[12px] font-semibold text-slate-800 shadow-sm"
+        className="select-none whitespace-nowrap rounded-md border border-black/20 bg-white/90 px-2 py-0.5 text-[12px] font-semibold text-slate-800 shadow-xs"
       >
         <span aria-hidden>{sign.icon}</span> {sign.label}
       </button>

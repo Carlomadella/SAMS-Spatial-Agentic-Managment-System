@@ -76,7 +76,7 @@ export function FileViewer() {
     <div
       // z alto: le etichette 3D degli agenti (drei <Html>) arrivano a ~z-80, il
       // modale deve stare sopra a tutto per non farle trasparire dentro.
-      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 py-[6vh] backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 py-[6vh] backdrop-blur-xs"
       onClick={close}
     >
       <div

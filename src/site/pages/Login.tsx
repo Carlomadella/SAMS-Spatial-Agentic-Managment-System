@@ -119,7 +119,7 @@ export function Login() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ada Lovelace"
-                className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60"
+                className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60"
               />
             </label>
           )}
@@ -133,7 +133,7 @@ export function Login() {
                 setError(null);
               }}
               placeholder="tu@esempio.com"
-              className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60"
+              className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60"
             />
           </label>
           {/* In "password dimenticata" la password non c'entra: chiediamo solo l'email. */}
@@ -150,7 +150,7 @@ export function Login() {
                 placeholder="••••••••"
                 autoComplete={isSignup ? "new-password" : "current-password"}
                 aria-describedby={isSignup ? "pw-hint" : undefined}
-                className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60"
+                className="rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60"
               />
               {isSignup && <PasswordHint id="pw-hint" value={password} />}
             </label>

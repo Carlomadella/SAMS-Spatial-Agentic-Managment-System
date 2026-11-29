@@ -276,7 +276,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-xs"
       onClick={() => setOpen(false)}
     >
       {/* Collaudo 21/11, punto 6.9: anche la palette è una finestra per i lettori di schermo. */}
@@ -307,7 +307,7 @@ export function CommandPalette() {
             }
           }}
           placeholder="Digita un comando o cerca…"
-          className="w-full border-b border-line bg-transparent px-4 py-3.5 text-sm text-slate-100 outline-none placeholder:text-mut"
+          className="w-full border-b border-line bg-transparent px-4 py-3.5 text-sm text-slate-100 outline-hidden placeholder:text-mut"
         />
         <div className="max-h-[50vh] overflow-y-auto p-1.5">
           {filtered.length === 0 && (
@@ -332,9 +332,9 @@ export function CommandPalette() {
           })}
         </div>
         <div className="flex items-center gap-3 border-t border-line px-3 py-2 text-[11px] text-mut">
-          <span><kbd className="rounded bg-ink-700 px-1">↑</kbd> <kbd className="rounded bg-ink-700 px-1">↓</kbd> naviga</span>
-          <span><kbd className="rounded bg-ink-700 px-1">↵</kbd> esegui</span>
-          <span><kbd className="rounded bg-ink-700 px-1">esc</kbd> chiudi</span>
+          <span><kbd className="rounded-sm bg-ink-700 px-1">↑</kbd> <kbd className="rounded-sm bg-ink-700 px-1">↓</kbd> naviga</span>
+          <span><kbd className="rounded-sm bg-ink-700 px-1">↵</kbd> esegui</span>
+          <span><kbd className="rounded-sm bg-ink-700 px-1">esc</kbd> chiudi</span>
           <span className="ml-auto flex items-center gap-1"><Send size={11} /> {filtered.length} comandi</span>
         </div>
       </div>

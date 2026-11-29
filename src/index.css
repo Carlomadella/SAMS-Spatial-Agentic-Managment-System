@@ -1,8 +1,28 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+/* Tailwind 4 legge ancora la configurazione JS (colori Milan, font, animazioni). */
+@config "../tailwind.config.js";
+
+/* Compatibilità con Tailwind 3 (guida ufficiale di aggiornamento): in v4 bordi e
+   placeholder prendono il colore del testo e i bottoni il cursore normale. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 @layer base {
   :root {
@@ -50,16 +70,6 @@
     --c-accent-soft: 170 8 20;
     --c-on-accent: 255 255 255;
   }
-
-  /* In light mode, re-map the hard-coded light text colors to dark ones.
-     (Safe because no component @apply's these utilities — see below.) */
-  .theme-light .text-white { color: #0a0a0a; }
-  .theme-light .text-slate-50 { color: #0a0a0a; }
-  .theme-light .text-slate-100 { color: #141414; }
-  .theme-light .text-slate-200 { color: #1f1f1f; }
-  .theme-light .text-slate-300 { color: #333333; }
-  .theme-light .text-slate-400 { color: #5c5c5c; }
-  .theme-light .text-slate-500 { color: #666666; }
 
   html,
   body,
@@ -125,6 +135,19 @@
   }
 }
 
+/* In light mode, re-map the hard-coded light text colors to dark ones.
+   (Safe because no component @apply's these utilities.) Nel layer delle utility: con i
+   cascade layer di Tailwind 4 una regola in `base` perderebbe sempre contro `.text-white`. */
+@layer utilities {
+  .theme-light .text-white { color: #0a0a0a; }
+  .theme-light .text-slate-50 { color: #0a0a0a; }
+  .theme-light .text-slate-100 { color: #141414; }
+  .theme-light .text-slate-200 { color: #1f1f1f; }
+  .theme-light .text-slate-300 { color: #333333; }
+  .theme-light .text-slate-400 { color: #5c5c5c; }
+  .theme-light .text-slate-500 { color: #666666; }
+}
+
 @layer components {
   .panel {
     @apply border border-line backdrop-blur-md;
@@ -156,7 +179,7 @@
 
   .settings-input {
     @apply w-full rounded-md border border-line bg-ink-800 px-2.5 py-1.5 text-[13px]
-           outline-none placeholder:text-mut focus:border-brand/50;
+           outline-hidden placeholder:text-mut focus:border-brand/50;
     color: rgb(var(--c-text-strong));
   }
 }

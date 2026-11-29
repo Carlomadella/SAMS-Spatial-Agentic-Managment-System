@@ -72,7 +72,7 @@ function QualityBadge({ files }: { files: PendingFile[] }) {
     <span
       title={`Qualità ${report.grade} · ${report.score}/100\n${report.reasons.join("\n")}`}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold",
+        "inline-flex shrink-0 items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold",
         GRADE_CLS[report.grade],
       )}
     >
@@ -181,7 +181,7 @@ export function ScmView() {
           title="Git Graph"
           aria-label="Mostra Git Graph"
           className={cn(
-            "flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors",
+            "flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-[10px] font-medium transition-colors",
             showGraph
               ? "bg-brand/20 text-brand-soft"
               : "text-mut hover:bg-ink-700 hover:text-slate-300",
@@ -200,7 +200,7 @@ export function ScmView() {
           value={environment}
           onChange={(e) => setEnvironment(e.target.value as EnvironmentName)}
           className={cn(
-            "cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-semibold outline-none",
+            "cursor-pointer rounded-sm border px-1.5 py-0.5 text-[10px] font-semibold outline-hidden",
             ENV_CHIP[environment],
             "bg-transparent",
           )}

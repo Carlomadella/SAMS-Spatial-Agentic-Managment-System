@@ -27,7 +27,7 @@ export function Toaster() {
           <div
             key={t.id}
             className={cn(
-              "pointer-events-auto flex animate-fade-in items-start gap-2 rounded-lg border p-3 text-[12.5px] shadow-panel backdrop-blur",
+              "pointer-events-auto flex animate-fade-in items-start gap-2 rounded-lg border p-3 text-[12.5px] shadow-panel backdrop-blur-sm",
               isErr
                 ? "border-rose-500/40 bg-rose-950/80 text-rose-100"
                 : "border-emerald-500/40 bg-emerald-950/80 text-emerald-100",

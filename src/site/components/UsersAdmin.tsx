@@ -144,7 +144,7 @@ export function UsersAdmin({ selfEmail }: { selfEmail: string }) {
                 disabled={busy === u.email || u.email === selfEmail}
                 onChange={(e) => void change(u.email, e.target.value as SiteRole)}
                 title={u.email === selfEmail ? "Non puoi cambiare il tuo stesso ruolo" : undefined}
-                className="rounded-md border border-line bg-ink-900 px-2 py-1 text-xs text-slate-200 outline-none focus:border-brand/60 disabled:opacity-50"
+                className="rounded-md border border-line bg-ink-900 px-2 py-1 text-xs text-slate-200 outline-hidden focus:border-brand/60 disabled:opacity-50"
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
@@ -169,7 +169,7 @@ export function UsersAdmin({ selfEmail }: { selfEmail: string }) {
               value={resetFor.link}
               aria-label="Link di reset"
               onFocus={(e) => e.currentTarget.select()}
-              className="min-w-0 flex-1 rounded-md border border-line bg-ink-950/60 px-2 py-1 text-xs text-slate-300 outline-none"
+              className="min-w-0 flex-1 rounded-md border border-line bg-ink-950/60 px-2 py-1 text-xs text-slate-300 outline-hidden"
             />
             <button
               type="button"
@@ -203,13 +203,13 @@ export function UsersAdmin({ selfEmail }: { selfEmail: string }) {
             onChange={(e) => { setInviteEmail(e.target.value); setInviteError(null); }}
             placeholder="nome@esempio.it"
             aria-label="Email da invitare"
-            className="min-w-0 flex-1 rounded-md border border-line bg-ink-950/60 px-2 py-1.5 text-xs text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60"
+            className="min-w-0 flex-1 rounded-md border border-line bg-ink-950/60 px-2 py-1.5 text-xs text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60"
           />
           <select
             value={inviteRole}
             onChange={(e) => setInviteRole(e.target.value as InviteRole)}
             aria-label="Ruolo dell'invito"
-            className="rounded-md border border-line bg-ink-900 px-2 py-1.5 text-xs text-slate-200 outline-none focus:border-brand/60"
+            className="rounded-md border border-line bg-ink-900 px-2 py-1.5 text-xs text-slate-200 outline-hidden focus:border-brand/60"
           >
             <option value="viewer">{ROLE_LABEL.viewer}</option>
             <option value="editor">{ROLE_LABEL.editor}</option>
@@ -240,7 +240,7 @@ export function UsersAdmin({ selfEmail }: { selfEmail: string }) {
                 value={sent.link}
                 aria-label="Link d'invito"
                 onFocus={(e) => e.currentTarget.select()}
-                className="min-w-0 flex-1 rounded-md border border-line bg-ink-950/60 px-2 py-1 text-xs text-slate-300 outline-none"
+                className="min-w-0 flex-1 rounded-md border border-line bg-ink-950/60 px-2 py-1 text-xs text-slate-300 outline-hidden"
               />
               <button
                 type="button"

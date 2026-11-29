@@ -91,7 +91,7 @@ export function ActionsPanel() {
               onClick={() => setEnvironment(e)}
               title={envBranches[e] ? `I task in ${e} partono da ${envBranches[e]}` : `Nessun branch dedicato a ${e}: vale il branch base`}
               className={cn(
-                "flex-1 rounded px-2 py-1 text-[11px] font-medium capitalize transition-colors",
+                "flex-1 rounded-sm px-2 py-1 text-[11px] font-medium capitalize transition-colors",
                 environment === e ? "bg-brand text-white" : "text-mut hover:text-slate-200",
               )}
             >
@@ -101,7 +101,7 @@ export function ActionsPanel() {
         </div>
         {current.branch && (
           <p className="mt-1.5 truncate text-[10px] text-mut" title={current.dedicated ? undefined : "L'owner può dare un branch a ogni ambiente in ⚙ → GitHub del server"}>
-            I task partono da <code className="rounded bg-ink-700 px-1 text-slate-300">{current.branch}</code>
+            I task partono da <code className="rounded-sm bg-ink-700 px-1 text-slate-300">{current.branch}</code>
             {!current.dedicated && " (branch base)"}
           </p>
         )}

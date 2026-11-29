@@ -71,7 +71,7 @@ export function AfterTaskSelect({ value, onChange }: { value: string; onChange: 
       value={value}
       onChange={(e) => onChange(e.target.value)}
       title="Il task parte da solo quando quello scelto finisce bene, e riceve il suo riassunto"
-      className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-brand/50"
+      className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden focus:border-brand/50"
     >
       <option value="">Parte subito (o appena l'agente è libero)</option>
       {options.map((t) => (

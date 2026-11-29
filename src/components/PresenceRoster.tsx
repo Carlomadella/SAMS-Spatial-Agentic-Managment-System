@@ -23,7 +23,7 @@ export function PresenceRoster() {
 
   return (
     <div
-      className="absolute left-3 top-3 flex items-center rounded-full border border-slate-300/60 bg-white/80 px-1.5 py-1 shadow-sm backdrop-blur"
+      className="absolute left-3 top-3 flex items-center rounded-full border border-slate-300/60 bg-white/80 px-1.5 py-1 shadow-xs backdrop-blur-sm"
       title={`Nel workspace ora: ${names}`}
     >
       <div className="flex -space-x-2">

@@ -110,18 +110,18 @@ export function GardenView() {
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-4 py-3">
         <button
           onClick={() => setOpen(false)}
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-emerald-700/20 bg-white/85 px-3 py-1.5 text-[13px] font-medium text-emerald-800 shadow-sm backdrop-blur transition-colors hover:bg-white"
+          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-emerald-700/20 bg-white/85 px-3 py-1.5 text-[13px] font-medium text-emerald-800 shadow-xs backdrop-blur-sm transition-colors hover:bg-white"
         >
           <ArrowLeft size={15} /> Torna alla stanza
         </button>
-        <div className="pointer-events-none flex items-center gap-1.5 rounded-lg bg-white/70 px-3 py-1.5 font-semibold text-emerald-800 shadow-sm backdrop-blur">
+        <div className="pointer-events-none flex items-center gap-1.5 rounded-lg bg-white/70 px-3 py-1.5 font-semibold text-emerald-800 shadow-xs backdrop-blur-sm">
           <Sprout size={18} className="text-emerald-600" /> Commit Garden
         </div>
       </div>
 
       {/* control card */}
       <div className="absolute left-4 top-16 w-[290px] max-w-[calc(100vw-2rem)]">
-        <div className="rounded-2xl border border-emerald-700/15 bg-white/85 p-4 shadow-[0_24px_60px_-30px_rgba(20,60,40,0.5)] backdrop-blur">
+        <div className="rounded-2xl border border-emerald-700/15 bg-white/85 p-4 shadow-[0_24px_60px_-30px_rgba(20,60,40,0.5)] backdrop-blur-sm">
           <p className="mb-2.5 text-[12px] leading-snug text-emerald-900/70">
             Ogni push su GitHub innaffia la tua pianta. Continua a committare e falla crescere fino alla fioritura. 🌸
           </p>
@@ -137,7 +137,7 @@ export function GardenView() {
               value={user}
               onChange={(e) => setUser(e.target.value)}
               placeholder="username GitHub…"
-              className="min-w-0 flex-1 rounded-lg border border-emerald-700/20 bg-white px-3 py-2 text-[14px] text-[#16301f] outline-none focus:border-emerald-500"
+              className="min-w-0 flex-1 rounded-lg border border-emerald-700/20 bg-white px-3 py-2 text-[14px] text-[#16301f] outline-hidden focus:border-emerald-500"
             />
             <button
               type="submit"
@@ -151,7 +151,7 @@ export function GardenView() {
           {offline && (
             <div className="mt-2.5 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
               Il runtime SAMS non è in esecuzione. Avvialo con
-              <code className="mx-1 rounded bg-amber-100 px-1">npm start</code>.
+              <code className="mx-1 rounded-sm bg-amber-100 px-1">npm start</code>.
             </div>
           )}
           {error && !offline && (
@@ -246,7 +246,7 @@ export function GardenView() {
           <>
             <button
               onClick={() => setShowTeam((v) => !v)}
-              className="mt-2 flex w-full items-center justify-between rounded-xl border border-emerald-700/15 bg-white/85 px-3 py-2 text-[12.5px] font-semibold text-emerald-800 shadow-sm backdrop-blur transition-colors hover:bg-white"
+              className="mt-2 flex w-full items-center justify-between rounded-xl border border-emerald-700/15 bg-white/85 px-3 py-2 text-[12.5px] font-semibold text-emerald-800 shadow-xs backdrop-blur-sm transition-colors hover:bg-white"
             >
               <span className="inline-flex items-center gap-1.5">
                 <Users size={14} /> Giardino di team
@@ -258,7 +258,7 @@ export function GardenView() {
             </button>
 
             {showTeam && (
-              <div className="mt-2 rounded-2xl border border-emerald-700/15 bg-white/85 p-4 shadow-[0_24px_60px_-30px_rgba(20,60,40,0.5)] backdrop-blur">
+              <div className="mt-2 rounded-2xl border border-emerald-700/15 bg-white/85 p-4 shadow-[0_24px_60px_-30px_rgba(20,60,40,0.5)] backdrop-blur-sm">
                 <div className="grid grid-cols-3 gap-2 text-center">
                   {[
                     [team.totalWaterings, "innaffiature"],

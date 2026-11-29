@@ -40,7 +40,7 @@ export function WorldDiaryPanel() {
         {!diary.quiet && (
           <button
             onClick={toggleSpeak}
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-mut transition-colors hover:bg-ink-700 hover:text-slate-300"
+            className="flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[10px] text-mut transition-colors hover:bg-ink-700 hover:text-slate-300"
             title={speaking ? "Interrompi lettura" : "Leggi ad alta voce"}
           >
             {speaking ? <VolumeX size={11} /> : <Volume2 size={11} />}

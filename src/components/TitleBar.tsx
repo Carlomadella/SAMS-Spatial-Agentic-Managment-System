@@ -84,7 +84,7 @@ export function TitleBar() {
         <Search size={15} className="shrink-0" />
         {/* Il nome accessibile è il testo stesso (WCAG 2.5.3): sul telefono resta solo per i lettori di schermo */}
         <span className="sr-only sm:not-sr-only sm:flex-1 sm:truncate sm:text-left">Digita un comando o cerca…</span>
-        <kbd aria-hidden className="hidden items-center gap-0.5 rounded border border-line bg-ink-800 px-1.5 py-0.5 text-[10px] text-slate-400 sm:flex">
+        <kbd aria-hidden className="hidden items-center gap-0.5 rounded-sm border border-line bg-ink-800 px-1.5 py-0.5 text-[10px] text-slate-400 sm:flex">
           <Command size={10} /> K
         </kbd>
       </button>

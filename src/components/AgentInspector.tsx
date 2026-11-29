@@ -174,7 +174,7 @@ export function AgentInspector() {
         <select
           value={agent.id}
           onChange={(e) => selectAgent(e.target.value)}
-          className="flex-1 rounded-md border border-line bg-ink-850 px-2 py-1 text-[13px] font-medium text-white outline-none focus:border-brand/50"
+          className="flex-1 rounded-md border border-line bg-ink-850 px-2 py-1 text-[13px] font-medium text-white outline-hidden focus:border-brand/50"
         >
           {agents.map((a) => (
             <option key={a.id} value={a.id} className="bg-ink-800">
@@ -203,7 +203,7 @@ export function AgentInspector() {
           value={agent.role}
           onChange={(e) => setRole(agent.id, e.target.value)}
           title="Ruolo agente: è solo un'etichetta. Cosa fa l'agente lo decidono le Istruzioni permanenti"
-          className="chip cursor-pointer border border-line bg-ink-700 text-slate-300 outline-none focus:border-brand/50"
+          className="chip cursor-pointer border border-line bg-ink-700 text-slate-300 outline-hidden focus:border-brand/50"
         >
           {AGENT_ROLES.map((r) => (
             <option key={r.id} value={r.id} className="bg-ink-800">
@@ -232,7 +232,7 @@ export function AgentInspector() {
         <div className="mt-2 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2.5 py-2">
           <div className="text-[11px] font-semibold text-rose-200">Meta-agente — repo: SAMS</div>
           <p className="mt-0.5 text-[11px] text-rose-200/70">
-            Ogni task di questo agente lavora su <code className="rounded bg-ink-800/60 px-1">{SAMS_REPO}</code> e propone migliorie al progetto.
+            Ogni task di questo agente lavora su <code className="rounded-sm bg-ink-800/60 px-1">{SAMS_REPO}</code> e propone migliorie al progetto.
           </p>
           <select
             value=""
@@ -243,7 +243,7 @@ export function AgentInspector() {
               setTitle(t);
               setBranch(b);
             }}
-            className="mt-1.5 w-full cursor-pointer rounded-md border border-rose-400/30 bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-none focus:border-rose-400/60"
+            className="mt-1.5 w-full cursor-pointer rounded-md border border-rose-400/30 bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-hidden focus:border-rose-400/60"
           >
             <option value="" className="bg-ink-800">Proponi una miglioria a SAMS…</option>
             {META_IDEAS.map((i) => (
@@ -365,7 +365,7 @@ export function AgentInspector() {
                         onClick={() => toggleStep(i)}
                         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && toggleStep(i)}
                         className={cn(
-                          "flex cursor-pointer items-start gap-1.5 rounded px-1 py-0.5 text-[11px] transition-colors hover:bg-brand/10",
+                          "flex cursor-pointer items-start gap-1.5 rounded-sm px-1 py-0.5 text-[11px] transition-colors hover:bg-brand/10",
                           done ? "text-mut" : "text-slate-300",
                         )}
                       >
@@ -438,7 +438,7 @@ export function AgentInspector() {
                 )}
                 <span className="min-w-0 flex-1 truncate text-[11px] text-slate-200">{qt.title}</span>
                 {qt.repo && (
-                  <span title={`Repo del task: ${qt.repo}`} className="shrink-0 truncate rounded bg-ink-700 px-1 font-mono text-[9px] text-slate-300">⑂ {qt.repo}</span>
+                  <span title={`Repo del task: ${qt.repo}`} className="shrink-0 truncate rounded-sm bg-ink-700 px-1 font-mono text-[9px] text-slate-300">⑂ {qt.repo}</span>
                 )}
                 <button
                   onClick={() => removeFromQueue(agent.id, i)}
@@ -476,7 +476,7 @@ export function AgentInspector() {
               if (e.target.value) applyTemplate(e.target.value);
               e.currentTarget.value = "";
             }}
-            className="w-full rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-brand/50"
+            className="w-full rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden focus:border-brand/50"
           >
             <option value="">Parti da un template…</option>
             {TASK_CATEGORIES.map((cat) => (
@@ -494,13 +494,13 @@ export function AgentInspector() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Titolo del task…"
-            className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-none placeholder:text-mut focus:border-brand/50"
+            className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50"
           />
           <input
             value={branch}
             onChange={(e) => setBranch(e.target.value)}
             placeholder="feature/branch"
-            className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 font-mono text-[12px] text-slate-200 outline-none placeholder:text-mut focus:border-brand/50"
+            className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 font-mono text-[12px] text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50"
           />
           <input
             value={taskRepo}
@@ -508,18 +508,18 @@ export function AgentInspector() {
             placeholder={`repo del task (opzionale) — vuoto = ${metaRepo(agent) ?? "repo globale"}`}
             title="Gli agenti lavorano solo sulla repo selezionata in ⚙; l'unica altra consentita è quella di SAMS (meta-agente). Vuoto = repo dell'agente."
             className={cn(
-              "w-full rounded-md border bg-ink-800 px-2 py-1.5 font-mono text-[12px] text-slate-200 outline-none placeholder:text-mut/70 focus:border-brand/50",
+              "w-full rounded-md border bg-ink-800 px-2 py-1.5 font-mono text-[12px] text-slate-200 outline-hidden placeholder:text-mut/70 focus:border-brand/50",
               taskRepo.trim() && !isValidRepo(taskRepo) ? "border-rose-500/60" : "border-line",
             )}
           />
           {taskRepo.trim() && !isValidRepo(taskRepo) && (
-            <p className="text-[11px] leading-snug text-rose-400">Formato repo non valido: usa <code className="rounded bg-ink-700 px-1">owner/repo</code>.</p>
+            <p className="text-[11px] leading-snug text-rose-400">Formato repo non valido: usa <code className="rounded-sm bg-ink-700 px-1">owner/repo</code>.</p>
           )}
           {backendEnabled && <AfterTaskSelect value={afterTaskId} onChange={setAfterTaskId} />}
           {(hasUnfilledPlaceholders(title) || hasUnfilledPlaceholders(branch)) && (
             <p className="text-[11px] leading-snug text-slate-400">
-              Compila i segnaposto tra parentesi graffe (es. <code className="rounded bg-ink-700 px-1">{"{argomento}"}</code>,{" "}
-              <code className="rounded bg-ink-700 px-1">{"{pagina}"}</code>) prima di assegnare il task.
+              Compila i segnaposto tra parentesi graffe (es. <code className="rounded-sm bg-ink-700 px-1">{"{argomento}"}</code>,{" "}
+              <code className="rounded-sm bg-ink-700 px-1">{"{pagina}"}</code>) prima di assegnare il task.
             </p>
           )}
           {(agent.task || afterTaskId) && (
@@ -611,7 +611,7 @@ export function AgentInspector() {
             if (e.target.value) sendToZone(agent.id, e.target.value as RoomId);
             e.currentTarget.value = "";
           }}
-          className="w-full rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-brand/50"
+          className="w-full rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden focus:border-brand/50"
         >
           <option value="">Invia a…</option>
           {zones.map((z) => (
@@ -768,7 +768,7 @@ export function AgentInspector() {
                       value={goalTitle}
                       onChange={(e) => setGoalTitle(e.target.value)}
                       placeholder="Es. Rifattorizza il modulo auth"
-                      className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-none placeholder:text-mut focus:border-brand/50"
+                      className="w-full rounded-md border border-line bg-ink-800 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden placeholder:text-mut focus:border-brand/50"
                     />
                     <div className="flex items-center gap-2">
                       <label className="text-[11px] text-mut">Task</label>
@@ -778,7 +778,7 @@ export function AgentInspector() {
                         max={50}
                         value={goalMilestone}
                         onChange={(e) => setGoalMilestone(Number(e.target.value))}
-                        className="w-16 rounded-md border border-line bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-none focus:border-brand/50"
+                        className="w-16 rounded-md border border-line bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-hidden focus:border-brand/50"
                       />
                       <button
                         disabled={!goalTitle.trim()}
@@ -808,7 +808,7 @@ export function AgentInspector() {
             onChange={(e) => renameAgent(agent.id, e.target.value)}
             placeholder="Nome agente…"
             title="Clicca per rinominare"
-            className="mt-2 w-full rounded-md border border-transparent bg-transparent px-2 py-0.5 text-[13px] font-medium text-slate-300 outline-none transition-colors hover:border-line focus:border-brand/50 focus:bg-ink-800"
+            className="mt-2 w-full rounded-md border border-transparent bg-transparent px-2 py-0.5 text-[13px] font-medium text-slate-300 outline-hidden transition-colors hover:border-line focus:border-brand/50 focus:bg-ink-800"
           />
 
           {/* template, esporta, salva preset */}
@@ -822,7 +822,7 @@ export function AgentInspector() {
                 log({ agentId: agent.id, agentName: agent.name, color: agent.color, level: "INFO", message: `Template applicato: ${t.emoji} ${t.name}` });
               }}
               title="Applica un template (ruolo + modello + istruzioni)"
-              className="chip cursor-pointer border border-line bg-ink-700 text-slate-300 outline-none focus:border-brand/50"
+              className="chip cursor-pointer border border-line bg-ink-700 text-slate-300 outline-hidden focus:border-brand/50"
             >
               <option value="" className="bg-ink-800">📦 Template…</option>
               {AGENT_TEMPLATES.map((t) => (
@@ -901,7 +901,7 @@ export function AgentInspector() {
                 onChange={(e) => { setImportJson(e.target.value); setImportErr(false); }}
                 placeholder={'{"name":"…","role":"Tester","model":"Claude Sonnet","instructions":"…"}'}
                 rows={4}
-                className="w-full resize-y rounded-md border border-line bg-ink-800 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-slate-200 outline-none placeholder:text-mut/60 focus:border-brand/50"
+                className="w-full resize-y rounded-md border border-line bg-ink-800 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-slate-200 outline-hidden placeholder:text-mut/60 focus:border-brand/50"
               />
               {importErr && (
                 <p className="mt-1 text-[11px] text-rose-400">JSON non valido: servono almeno <code>role</code>, <code>model</code> e <code>instructions</code>.</p>
@@ -952,7 +952,7 @@ export function AgentInspector() {
                 placeholder={"Es: Scrivi sempre in TypeScript strict.\nUsa funzioni pure, evita classi.\nCommenta solo ciò che non è ovvio."}
                 rows={4}
                 maxLength={1200}
-                className="w-full resize-y rounded-md border border-line bg-ink-800 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-slate-200 outline-none placeholder:text-mut/60 focus:border-brand/50"
+                className="w-full resize-y rounded-md border border-line bg-ink-800 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-slate-200 outline-hidden placeholder:text-mut/60 focus:border-brand/50"
               />
               <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-mut">
                 {(() => {
@@ -994,7 +994,7 @@ export function AgentInspector() {
               maxLength={40}
               placeholder="nessuna"
               title="Quando passa il lavoro a un ruolo, l'agente sceglie prima un compagno libero della stessa squadra."
-              className="min-w-0 flex-1 rounded-md border border-line bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-none placeholder:text-mut/60 focus:border-brand/50"
+              className="min-w-0 flex-1 rounded-md border border-line bg-ink-800 px-2 py-1 text-[12px] text-slate-200 outline-hidden placeholder:text-mut/60 focus:border-brand/50"
             />
             <datalist id="sams-squads">
               {[...new Set(agents.map((a) => a.squad?.trim()).filter((s): s is string => !!s))].map((s) => (
@@ -1016,7 +1016,7 @@ export function AgentInspector() {
                 placeholder={agent.meta ? SAMS_REPO : "owner/repo — vuoto = repo globale"}
                 spellCheck={false}
                 className={cn(
-                  "w-full rounded-md border bg-ink-800 px-2 py-1.5 font-mono text-[11px] text-slate-200 outline-none placeholder:text-mut/60 focus:border-brand/50",
+                  "w-full rounded-md border bg-ink-800 px-2 py-1.5 font-mono text-[11px] text-slate-200 outline-hidden placeholder:text-mut/60 focus:border-brand/50",
                   agent.repo?.trim() && !isValidRepo(agent.repo) ? "border-rose-500/60" : "border-line",
                 )}
               />
@@ -1058,7 +1058,7 @@ export function AgentInspector() {
                 ) : (
                   <div className="space-y-1.5">
                     {memories.map((m) => (
-                      <div key={m.key} className="rounded border border-line bg-ink-800 px-2 py-1.5">
+                      <div key={m.key} className="rounded-sm border border-line bg-ink-800 px-2 py-1.5">
                         <div className="mb-0.5 text-[10px] font-semibold text-brand/80">{m.key}</div>
                         <p className="text-[11px] text-slate-300">{m.value}</p>
                       </div>

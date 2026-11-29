@@ -15,7 +15,7 @@ const ROLE_HINT: Record<InviteRole, string> = {
 };
 
 const INPUT =
-  "rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-brand/60";
+  "rounded-lg border border-line bg-ink-950/60 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-slate-600 focus:border-brand/60";
 const PRIMARY =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-[#fff] transition-all hover:bg-brand/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60";
 

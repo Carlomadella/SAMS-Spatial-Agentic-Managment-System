@@ -83,7 +83,7 @@ export function MobileBar() {
   };
 
   return (
-    <nav className="flex shrink-0 items-stretch border-t border-line bg-ink-900/95 backdrop-blur md:hidden">
+    <nav className="flex shrink-0 items-stretch border-t border-line bg-ink-900/95 backdrop-blur-sm md:hidden">
       <BarButton label="Explorer" active={leftOpen} onClick={openLeft}>
         <Files size={17} />
       </BarButton>

@@ -190,7 +190,7 @@ export function LiveSimPanel() {
             {simIssues.length === 0 ? (
               <div className="px-1 py-2 text-mut">
                 Nessuna issue con label{" "}
-                <code className="rounded bg-white/[0.06] px-1">{simLabel}</code> trovata nel
+                <code className="rounded-sm bg-white/[0.06] px-1">{simLabel}</code> trovata nel
                 repo configurato.
               </div>
             ) : (
@@ -239,7 +239,7 @@ export function LiveSimPanel() {
                           {issue.labels.map((l) => (
                             <span
                               key={l}
-                              className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-mut"
+                              className="rounded-sm bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-mut"
                             >
                               {l}
                             </span>
@@ -258,7 +258,7 @@ export function LiveSimPanel() {
             <ol className="list-inside list-decimal space-y-1.5">
               <li>
                 Crea issue GitHub con label{" "}
-                <code className="rounded bg-white/[0.06] px-1">sams</code> (o un'altra a
+                <code className="rounded-sm bg-white/[0.06] px-1">sams</code> (o un'altra a
                 piacere)
               </li>
               <li>Avvia la simulazione — gli agenti liberi le prendono in automatico</li>

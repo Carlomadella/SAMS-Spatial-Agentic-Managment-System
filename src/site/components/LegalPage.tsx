@@ -49,7 +49,7 @@ export function LegalSection({ n, title, children }: { n: number; title: string;
 /** Valore legale o, se manca, il suo segnaposto evidenziato. */
 export function LegalValue({ value, placeholder, href }: { value: string | null; placeholder: string; href?: (v: string) => string }) {
   if (value === null) {
-    return <mark className="rounded bg-amber-400/20 px-1 font-mono text-[13px] text-amber-200">{placeholder}</mark>;
+    return <mark className="rounded-sm bg-amber-400/20 px-1 font-mono text-[13px] text-amber-200">{placeholder}</mark>;
   }
   return href ? (
     <a href={href(value)} className="text-brand hover:underline">

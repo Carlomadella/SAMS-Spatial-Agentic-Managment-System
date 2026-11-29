@@ -171,7 +171,7 @@ function AgentsSection() {
             onClick={(e) => { e.stopPropagation(); openNewAgent(); }}
             title="Crea nuovo agente"
             aria-label="Crea nuovo agente"
-            className="rounded p-0.5 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-ink-600 hover:text-white"
+            className="rounded-sm p-0.5 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-ink-600 hover:text-white"
           >
             <Plus size={12} />
           </button>
@@ -255,7 +255,7 @@ function WorkflowRunner({
         </div>
         <button
           onClick={onClose}
-          className="rounded p-0.5 text-mut transition-colors hover:text-slate-300"
+          className="rounded-sm p-0.5 text-mut transition-colors hover:text-slate-300"
           aria-label="Chiudi"
         >
           <X size={13} />
@@ -271,7 +271,7 @@ function WorkflowRunner({
         <select
           value={selectedAgentId}
           onChange={(e) => setSelectedAgentId(e.target.value)}
-          className="w-full rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-brand/50"
+          className="w-full rounded-md border border-line bg-ink-850 px-2 py-1.5 text-[12px] text-slate-200 outline-hidden focus:border-brand/50"
         >
           {agents.map((a) => (
             <option key={a.id} value={a.id} disabled={!!a.task && a.status !== "idle"}>
@@ -340,7 +340,7 @@ function WorkflowsSection() {
                 >
                   <div
                     className={cn(
-                      "flex h-6 w-6 shrink-0 items-center justify-center rounded",
+                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-sm",
                       isActive ? "bg-brand/25" : "bg-ink-700 group-hover:bg-ink-600",
                     )}
                   >
@@ -402,7 +402,7 @@ function FileRow({
       <button
         onClick={() => (isFolder ? toggle(node.id) : filePath && onOpenFile?.(filePath))}
         className={cn(
-          "group flex w-full items-center gap-1 rounded px-1 py-[3px] text-left text-[12px] transition-colors",
+          "group flex w-full items-center gap-1 rounded-sm px-1 py-[3px] text-left text-[12px] transition-colors",
           isActive ? "bg-brand/15 text-white" : "text-slate-400 hover:bg-ink-700/50 hover:text-slate-300",
         )}
         style={{ paddingLeft: 8 + depth * 10 }}
@@ -546,7 +546,7 @@ export function Explorer() {
           title="Impostazioni"
           aria-label="Impostazioni"
           onClick={() => useStore.getState().setSettingsOpen(true)}
-          className="rounded p-0.5 text-mut transition-colors hover:bg-ink-700 hover:text-slate-300"
+          className="rounded-sm p-0.5 text-mut transition-colors hover:bg-ink-700 hover:text-slate-300"
         >
           <Settings2 size={13} />
         </button>
