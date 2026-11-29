@@ -16,7 +16,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "welcome",
     title: "Giro rapido dell'interfaccia",
-    body: "Un minuto per scoprire dove sono le cose. Puoi saltare quando vuoi e rifare il tour dalla palette comandi (⌘/Ctrl+K).",
+    body: "Un minuto per scoprire dove sono le cose. Puoi saltare quando vuoi e rifarlo dal pulsante «?» in alto o dalla palette comandi (⌘/Ctrl+K).",
   },
   {
     id: "scene",

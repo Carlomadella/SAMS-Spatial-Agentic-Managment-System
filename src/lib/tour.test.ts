@@ -80,3 +80,9 @@ describe("placeTourCard", () => {
     fits(p);
   });
 });
+
+describe("primo passo del tour (collaudo 21/11, 6.1)", () => {
+  it("dice che il tour si rifà dal pulsante «?» in alto", () => {
+    expect(TOUR_STEPS[0].body).toContain("«?»");
+  });
+});
