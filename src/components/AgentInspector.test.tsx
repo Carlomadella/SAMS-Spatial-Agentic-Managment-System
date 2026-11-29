@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { AgentInspector } from "./AgentInspector";
 import { useStore } from "../store/useStore";
 
@@ -89,5 +89,30 @@ describe("<AgentInspector /> — il cestino", () => {
       expect(screen.queryByTitle("Rimuovi agente")).toBeNull();
       unmount();
     }
+  });
+});
+
+// Collaudo 21/11, punto 6.4 B: il ruolo è un'etichetta libera, si scrive o si sceglie.
+describe("<AgentInspector /> — ruolo come etichetta libera", () => {
+  afterEach(() => useStore.setState({ selectedAgentId: null }));
+
+  it("un ruolo scritto a mano si salva uscendo dal campo", () => {
+    const first = useStore.getState().agents[0];
+    useStore.setState({ selectedAgentId: first.id, viewerRole: "owner" });
+    render(<AgentInspector />);
+    const input = screen.getByLabelText("Ruolo dell'agente");
+    fireEvent.change(input, { target: { value: " Custode della CI " } });
+    fireEvent.blur(input);
+    expect(useStore.getState().agents.find((a) => a.id === first.id)?.role).toBe("Custode della CI");
+  });
+
+  it("svuotato, torna Generalist", () => {
+    const first = useStore.getState().agents[0];
+    useStore.setState({ selectedAgentId: first.id, viewerRole: "owner" });
+    render(<AgentInspector />);
+    const input = screen.getByLabelText("Ruolo dell'agente");
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+    expect(useStore.getState().agents.find((a) => a.id === first.id)?.role).toBe("Generalist");
   });
 });
