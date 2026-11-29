@@ -28,7 +28,7 @@ import { useHouse } from "../store/useStore";
 import type { Vec2 } from "../types";
 import { configureRenderer } from "./glSetup";
 import { CameraNav } from "./CameraNav";
-import { NAV_MOUSE_PROPS, followTransition, roomShortcuts } from "./viewNav";
+import { NAV_MOUSE_PROPS, followTransition, homeView, roomShortcuts } from "./viewNav";
 
 function Floor() {
   // Colori del guscio della stanza dal tema selezionato (persistito).
@@ -867,9 +867,14 @@ function CameraFollow({ controlsRef }: { controlsRef: React.RefObject<{ target: 
       }
       controls.update();
     } else if (transition.current > 0) {
-      // Deselected: ease the camera target back to the house centre (moves right with the wings).
-      roomCenter.set(house().centerX, 0.8, 0);
+      // Deselezionato: il centro della visuale torna al centro della casa e la telecamera
+      // alla distanza iniziale (collaudo 21/11, punto 6.2 B), non resta zoomata sull'agente.
+      const home = homeView(house());
+      roomCenter.set(home.x, home.y, home.z);
       controls.target.lerp(roomCenter, 0.05);
+      offset.copy(camera.position).sub(controls.target);
+      offset.setLength(THREE.MathUtils.lerp(offset.length() || 1, home.distance, 0.05));
+      camera.position.copy(controls.target).add(offset);
       transition.current = Math.max(0, transition.current - d / 0.8);
       controls.update();
     }
@@ -883,6 +888,7 @@ export function OfficeScene() {
   const layout = useHouse();
   // Il giardino si apre sopra la casa: lì i tasti muovono il giardino, non la casa.
   const gardenOpen = useStore((s) => s.gardenOpen);
+  const homeTick = useStore((s) => s.homeViewTick);
   // Con le ali la casa si allunga: la telecamera può allontanarsi di più e la nebbia arriva più in là.
   const extra = layout.width - 26;
   return (
@@ -923,8 +929,8 @@ export function OfficeScene() {
       <CameraNav
         controlsRef={controlsRef}
         bounds={layout.bounds}
-        // Distanza iniziale (camera [13,11,14] sul centro della casa base ≈ 24,3), più spazio per le ali.
-        home={{ x: layout.centerX, y: 0.8, z: 0, distance: 24.3 + (layout.width - 34) * 0.8 }}
+        home={homeView(layout)}
+        homeTick={homeTick}
         rooms={roomShortcuts(layout)}
         enabled={!gardenOpen}
         onManual={unfollow}

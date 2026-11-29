@@ -86,6 +86,8 @@ interface State {
   selectedAgentId: string | null;
   /** La telecamera segue l'agente selezionato; si spegne al primo movimento manuale della visuale. */
   cameraFollow: boolean;
+  /** Cresce a ogni richiesta di «Vista d'insieme»: la scena la guarda e vola al centro. */
+  homeViewTick: number;
 
   // --- ui ---
   activity: ActivityView;
@@ -206,6 +208,8 @@ interface State {
   cancelRemoveAgent: () => void;
   selectAgent: (id: string | null) => void;
   setCameraFollow: (v: boolean) => void;
+  /** Pulsante «Vista d'insieme»: smette di seguire e chiede alla scena di tornare al centro. */
+  requestHomeView: () => void;
   setRole: (id: string, role: string) => void;
   setInstructions: (id: string, instructions: string) => void;
   setMeta: (id: string, meta: boolean) => void;
@@ -515,6 +519,7 @@ export const useStore = create<State>()(
   environment: "staging",
   selectedAgentId: null,
   cameraFollow: true,
+  homeViewTick: 0,
 
   activity: "explorer",
   bottomTab: "eventlog",
@@ -641,6 +646,7 @@ export const useStore = create<State>()(
 
   selectAgent: (id) => set({ selectedAgentId: id, cameraFollow: id !== null }),
   setCameraFollow: (v) => set({ cameraFollow: v }),
+  requestHomeView: () => set((s) => ({ homeViewTick: s.homeViewTick + 1, cameraFollow: false })),
 
   setRole: (id, role) =>
     set((s) => ({ agents: s.agents.map((a) => (a.id === id ? { ...a, role } : a)) })),

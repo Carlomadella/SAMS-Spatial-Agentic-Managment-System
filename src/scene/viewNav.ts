@@ -52,8 +52,17 @@ const KEYS: Record<string, NavAction> = {
   "-": { kind: "zoom", dir: 1 },
   _: { kind: "zoom", dir: 1 },
   h: { kind: "home" },
+  home: { kind: "home" },
   f: { kind: "follow" },
 };
+
+/**
+ * La vista d'insieme (tasto H/Home, pulsante sulla scena, deselezione): il centro della casa
+ * alla distanza iniziale (camera [13,11,14] sulla casa base ≈ 24,3), più spazio per le ali.
+ */
+export function homeView(layout: Pick<HouseLayout, "centerX" | "width">): { x: number; y: number; z: number; distance: number } {
+  return { x: layout.centerX, y: 0.8, z: 0, distance: 24.3 + (layout.width - 34) * 0.8 };
+}
 
 /** L'azione di un tasto (`KeyboardEvent.key`), o null se il tasto non muove la visuale. */
 export function keyToAction(key: string): NavAction | null {

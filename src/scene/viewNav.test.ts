@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { house } from "../data/world";
-import { clampTarget, followTransition, smoothFactor, isSceneKeyTarget, keyToAction, movedBeyond, roomShortcuts } from "./viewNav";
+import { clampTarget, followTransition, homeView, smoothFactor, isSceneKeyTarget, keyToAction, movedBeyond, roomShortcuts } from "./viewNav";
 
 const B = { minX: -10, maxX: 10, minZ: -8, maxZ: 8 };
 
@@ -102,5 +102,22 @@ describe("smoothFactor", () => {
   it("due fotogrammi a 120 fps avanzano quanto uno a 60 fps", () => {
     const half = smoothFactor(1 / 120);
     expect(1 - (1 - half) ** 2).toBeCloseTo(smoothFactor(1 / 60), 10);
+  });
+});
+
+describe("vista d'insieme (collaudo 21/11, punto 6.2)", () => {
+  it("anche il tasto Home riporta alla vista d'insieme", () => {
+    expect(keyToAction("Home")).toEqual({ kind: "home" });
+  });
+  it("homeView: centro della casa e distanza iniziale (24,3 con la casa base)", () => {
+    const layout = house();
+    const v = homeView(layout);
+    expect(v.x).toBe(layout.centerX);
+    expect(v.z).toBe(0);
+    expect(v.distance).toBeCloseTo(24.3 + (layout.width - 34) * 0.8);
+  });
+  it("homeView: con la casa più larga la distanza cresce", () => {
+    const layout = house();
+    expect(homeView({ ...layout, width: layout.width + 10 }).distance).toBeCloseTo(homeView(layout).distance + 8);
   });
 });

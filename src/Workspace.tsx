@@ -20,6 +20,7 @@ import { RuntimeBanner } from "./components/RuntimeBanner";
 import { Toaster } from "./components/Toaster";
 import { OnboardingWizard } from "./components/OnboardingWizard";
 import { Tour } from "./components/Tour";
+import { HomeViewButton } from "./components/HomeViewButton";
 import { SimBridge } from "./components/SimBridge";
 import { useStore } from "./store/useStore";
 import { assignRemote, backendEnabled, claimDriver, connectBackend, fetchWorld, getViewerId, pushWorld, sendSelection, sendWorldSim } from "./lib/backend";
@@ -1122,6 +1123,7 @@ export default function Workspace() {
             <PresenceRoster />
             <SoundToggle />
             <NarrationToggle />
+            <HomeViewButton />
             <ReopenPanelButton />
           </div>
           {bottomOpen && <BottomPanel />}
