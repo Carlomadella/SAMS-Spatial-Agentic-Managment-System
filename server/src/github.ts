@@ -92,6 +92,41 @@ export function safeTreePath(filePath: string): string {
   return pathParts(filePath).join("/");
 }
 
+/**
+ * Un percorso che finisce in .github/workflows/. Si normalizza come fa il commit
+ * (safeTreePath: segmenti vuoti e "." tolti), così ".github//workflows/x.yml" non passa
+ * come file qualsiasi (revisione di sicurezza 28/11). Le barre rovesciate contano come "/"
+ * per prudenza; un percorso che il commit rifiuterebbe ("..") è trattato come CI: in
+ * dubbio si chiede. Gli spazi si tolgono ai lati e attorno a ogni segmento (gh_delete_files
+ * fa trim dei percorsi): meglio una richiesta in più che un workflow che sfugge.
+ */
+export function isWorkflowPath(p: string): boolean {
+  let parts: string[];
+  try {
+    const spaced = p.replace(/\\/g, "/").split("/").map((s) => s.trim()).join("/");
+    parts = safeTreePath(spaced).split("/");
+  } catch {
+    return true;
+  }
+  return parts.length >= 3 && parts[0]!.toLowerCase() === ".github" && parts[1]!.toLowerCase() === "workflows";
+}
+
+/**
+ * Simulazione 30/11: senza lo scope workflow GitHub può rispondere anche con un semplice 404
+ * (alla creazione dell'albero) invece che col messaggio «without workflow scope». Se il commit
+ * tocca .github/workflows/, quel 404 si spiega come lo scope mancante.
+ */
+async function withWorkflowScopeHint<T>(paths: string[], run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404 && paths.some(isWorkflowPath)) {
+      throw new HttpError(404, WORKFLOW_SCOPE_HINT);
+    }
+    throw err;
+  }
+}
+
 /** Cosa fare quando GitHub rifiuta un file della CI per lo scope mancante (doc 28/11, D1). */
 export const WORKFLOW_SCOPE_HINT =
   "GitHub ha rifiutato il file della CI: il collegamento a GitHub non ha il permesso «workflow». " +
@@ -285,15 +320,17 @@ export async function writeFile(
   message: string,
 ): Promise<void> {
   const clean = cleanPath(filePath);
-  const sha = await getSha(filePath, branch);
-  await gh(`/contents/${clean}`, {
-    method: "PUT",
-    body: JSON.stringify({
-      message,
-      content: Buffer.from(content, "utf8").toString("base64"),
-      branch,
-      ...(sha ? { sha } : {}),
-    }),
+  await withWorkflowScopeHint([filePath], async () => {
+    const sha = await getSha(filePath, branch);
+    await gh(`/contents/${clean}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        message,
+        content: Buffer.from(content, "utf8").toString("base64"),
+        branch,
+        ...(sha ? { sha } : {}),
+      }),
+    });
   });
 }
 
@@ -750,7 +787,14 @@ export async function writeFilesAtomic(
   message: string,
 ): Promise<void> {
   if (files.length === 0) return;
+  await withWorkflowScopeHint(files.map((f) => f.path), () => commitFiles(files, branch, message));
+}
 
+async function commitFiles(
+  files: Array<{ path: string; content: string; delete?: boolean }>,
+  branch: string,
+  message: string,
+): Promise<void> {
   // 1. Get the SHA of the current branch tip
   const ref = (await gh(`/git/ref/heads/${encodeURIComponent(branch)}`)) as {
     object: { sha: string };
