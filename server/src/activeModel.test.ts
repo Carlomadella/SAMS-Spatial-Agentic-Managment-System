@@ -34,7 +34,7 @@ describe("activeModel — il modello usato davvero dal provider attivo", () => {
   it("Groq e OpenAI ripiegano sui loro default", () => {
     settings.model = "gemini-2.5-flash";
     settings.provider = "groq";
-    expect(activeModel()).toMatch(/^llama/);
+    expect(activeModel()).toBe("openai/gpt-oss-120b");
     settings.provider = "openai";
     expect(activeModel()).toMatch(/^gpt-/);
   });

@@ -27,15 +27,23 @@ import {
 } from "./agentTools";
 
 const GROQ_API = "https://api.groq.com/openai/v1/chat/completions";
-const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
+// Groq ha ritirato llama-3.3-70b-versatile e llama-3.1-8b-instant dai piani gratuito e
+// developer il 16/08/2026 (console.groq.com/docs/deprecations). Il sostituto indicato da
+// Groq è openai/gpt-oss-120b, che usa anche gli strumenti (docs/tool-use).
+export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_RETRIES = 5;
 const MAX_BACKOFF_MS = 30000;
 
+/** Nomi dei modelli Groq: gpt-oss, qwen e i vecchi llama (ancora per i contratti enterprise).
+ *  Niente ":" (gli id ":free" sono di OpenRouter). */
+const GROQ_MODEL_RE = /^(openai\/gpt-oss-|qwen\/|llama-)[^:]+$/i;
+
 export function groqModel(): string {
   const s = getSettings();
-  // Accept groq-specific model names; fall back to the hardcoded default.
+  // Il modello salvato può essere di un altro provider (es. un id Gemini): in quel caso
+  // si usa il default di Groq.
   const m = s.model?.trim();
-  return m && m.startsWith("llama") ? m : DEFAULT_GROQ_MODEL;
+  return m && GROQ_MODEL_RE.test(m) ? m : DEFAULT_GROQ_MODEL;
 }
 
 type GroqTool = ReturnType<typeof toGroqTools>[number];
