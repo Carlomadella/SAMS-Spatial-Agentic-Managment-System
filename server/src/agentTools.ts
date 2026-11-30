@@ -868,6 +868,17 @@ function pathsOfWrite(name: string, args: Record<string, unknown>): string[] {
 export const WORKFLOW_FILES_LABEL = "File della CI (.github/workflows)";
 export const OUT_OF_SCOPE_LABEL = "Fuori dai percorsi permessi";
 
+/** Al primo commit del task prepara il suo branch e dice nel log cosa è successo davvero. */
+async function ensureTaskBranch(ctx: ToolContext): Promise<void> {
+  if (ctx.branchReady) return;
+  const created = await createBranch(ctx.branch, ctx.s.baseBranch);
+  ctx.branchReady = true;
+  ctx.emit({
+    agentId: ctx.agentId, agentName: ctx.agentName, level: "INFO",
+    message: created ? `Branch ${ctx.branch} creato` : `Lavoro sul branch esistente ${ctx.branch}`,
+  });
+}
+
 export async function permissionGate(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<string | null> {
   const group = groupOfTool(name);
   if (!group || !ctx.perms) return null;
@@ -984,11 +995,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
         ctx.stagedFiles.push({ path: filePath, content: fileContent, message: fileMessage });
         emit({ agentId, agentName, progress, level: "INFO", message: `staged ${filePath}` });
       } else {
-        if (!ctx.branchReady) {
-          await createBranch(ctx.branch, s.baseBranch);
-          ctx.branchReady = true;
-          emit({ agentId, agentName, level: "INFO", message: `Branch ${ctx.branch} creato` });
-        }
+        await ensureTaskBranch(ctx);
         await writeFile(filePath, fileContent, ctx.branch, fileMessage);
         ctx.wroteFiles = true;
         ctx.searchCache = undefined;
@@ -1010,11 +1017,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
           emit({ agentId, agentName, progress, level: "INFO", message: `staged ${files.length} file (atomic)` });
           result = `${files.length} file staged per approvazione`;
         } else {
-          if (!ctx.branchReady) {
-            await createBranch(ctx.branch, s.baseBranch);
-            ctx.branchReady = true;
-            emit({ agentId, agentName, level: "INFO", message: `Branch ${ctx.branch} creato` });
-          }
+          await ensureTaskBranch(ctx);
           await writeFilesAtomic(files, ctx.branch, commitMsg);
           ctx.wroteFiles = true;
           ctx.searchCache = undefined;
@@ -1044,11 +1047,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
           }
         }
         if (missing.length) return `ERRORE: ${missing.join(", ")} non esiste nel repository: nessun file eliminato.`;
-        if (!ctx.branchReady) {
-          await createBranch(ctx.branch, s.baseBranch);
-          ctx.branchReady = true;
-          emit({ agentId, agentName, level: "INFO", message: `Branch ${ctx.branch} creato` });
-        }
+        await ensureTaskBranch(ctx);
         await writeFilesAtomic(paths.map((p) => ({ path: p, content: "", delete: true })), ctx.branch, commitMsg);
         ctx.wroteFiles = true;
         ctx.searchCache = undefined;

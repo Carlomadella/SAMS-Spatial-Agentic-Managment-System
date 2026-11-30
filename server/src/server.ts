@@ -2114,8 +2114,8 @@ app.post("/api/approve/:agentId", requireRole("editor"), async (req: Request, re
       if (work.files.length > 0) {
         // Sul branch principale scrive la persona che ha confermato, non l'agente.
         if (!toMain) {
-          await createBranch(work.branch, baseBranch);
-          broadcast({ agentId, agentName, level: "INFO", message: `Branch ${work.branch} creato` });
+          const created = await createBranch(work.branch, baseBranch);
+          if (created) broadcast({ agentId, agentName, level: "INFO", message: `Branch ${work.branch} creato` });
         }
         // Atomic commit: all staged files in a single tree+commit (no partial-commit risk)
         const commitMsg = work.files.length === 1

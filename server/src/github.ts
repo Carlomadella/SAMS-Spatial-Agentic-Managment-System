@@ -153,7 +153,8 @@ export async function downloadTarball(ref: string, maxBytes: number): Promise<Bu
 }
 
 /** Create `newBranch` from `fromBranch` (no-op if it already exists). */
-export async function createBranch(newBranch: string, fromBranch: string): Promise<void> {
+/** Crea il branch da `fromBranch`. Ritorna true se l'ha creato, false se esisteva già. */
+export async function createBranch(newBranch: string, fromBranch: string): Promise<boolean> {
   let ref: { object: { sha: string } };
   try {
     ref = (await gh(`/git/ref/heads/${encodeURIComponent(fromBranch)}`)) as { object: { sha: string } };
@@ -171,9 +172,10 @@ export async function createBranch(newBranch: string, fromBranch: string): Promi
     });
   } catch (err) {
     // 422 "Reference already exists" is the expected no-op; rethrow anything else.
-    if (err instanceof HttpError && err.status === 422 && /already exists/i.test(err.message)) return;
+    if (err instanceof HttpError && err.status === 422 && /already exists/i.test(err.message)) return false;
     throw err;
   }
+  return true;
 }
 
 export async function listFiles(dirPath: string, ref: string): Promise<string[]> {
