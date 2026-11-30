@@ -56,6 +56,9 @@ export interface WorldSnapshot {
 /** Massimo numero di agenti persistiti (difesa contro payload gonfiati). */
 export const MAX_WORLD_AGENTS = 64;
 
+/** Testo del task nello snapshot: stesso limite del titolo nella coda e nello storico. */
+export const TASK_TEXT_MAX = 4000;
+
 const STATUSES = new Set(["idle", "working", "review", "blocked", "done", "awaiting_approval"]);
 
 const clampProgress = (n: unknown): number => {
@@ -79,7 +82,7 @@ export function sanitizeWorldAgent(raw: unknown): WorldAgentSnapshot | null {
   const id = str(r.id, 64).trim();
   if (!id) return null;
   const status = str(r.status, 20);
-  const task = r.task == null ? null : str(r.task, 200);
+  const task = r.task == null ? null : str(r.task, TASK_TEXT_MAX);
   return {
     id,
     name: str(r.name, 80),
