@@ -168,6 +168,25 @@ const ctx = (perms: ToolContext["perms"]): ToolContext & { events: unknown[] } =
 };
 
 describe("permissionGate", () => {
+  // Simulazione 30/11: dopo il 404 «la repo non ha CI», Sim-Dev ha chiesto di nuovo di avviare
+  // il workflow e una persona ha dovuto rispondere a una richiesta che non poteva servire a niente.
+  it("non chiede il permesso per riavviare la CI quando la repo è già risultata senza workflow", async () => {
+    const c = { ...ctx(defaultPermissions()), ciNotRun: "no-workflows" as const };
+    const p = permissionGate("gh_trigger_workflow", { workflow: "ci.yml", ref: "b" }, c);
+    await Promise.resolve();
+    expect(pendingPermission("a")).toBeNull();
+    expect(await p).toBeNull();
+  });
+
+  it("la prima volta il permesso per avviare la CI si chiede come sempre", async () => {
+    const c = ctx(defaultPermissions());
+    const p = permissionGate("gh_trigger_workflow", { workflow: "ci.yml", ref: "b" }, c);
+    await Promise.resolve();
+    expect(pendingPermission("a")).toMatchObject({ group: "workflow", tool: "gh_trigger_workflow" });
+    answerPermission("a", pendingPermission("a")!.id, "deny");
+    expect(await p).not.toBeNull();
+  });
+
   // Doc «Strumenti degli agenti» 28/11, D1: un workflow gira con i segreti della repo, quindi
   // scrivere o eliminare un file in .github/workflows/ lo approva sempre una persona.
   describe("file della CI", () => {
