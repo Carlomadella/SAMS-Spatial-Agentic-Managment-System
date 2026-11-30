@@ -68,6 +68,15 @@ import {
   type PlaybookRun,
 } from "../lib/collaboration";
 
+/** Perché si toglie il task a un agente (simulazioni 21/11 e 30/11: a ogni task finito il
+ *  log diceva «Task annullato», anche se nessuno l'aveva annullato). */
+export type ClearReason = "cancelled" | "freed" | "finished";
+const CLEAR_LOG: Record<ClearReason, string | null> = {
+  cancelled: "Task annullato · ora inattivo",
+  freed: "Task tolto · ora inattivo",
+  finished: null,
+};
+
 const STATUS_LEVEL: Record<AgentStatus, LogLevel> = {
   idle: "IDLE",
   working: "INFO",
@@ -232,7 +241,10 @@ interface State {
   setStatus: (id: string, status: AgentStatus) => void;
   assignTask: (id: string, title: string, branch: string) => void;
   updateProgress: (id: string, progress: number) => void;
-  clearTask: (id: string) => void;
+  /** Toglie il task e rimette l'agente inattivo. Il motivo decide cosa scrive il log:
+   *  «cancelled» = annullato da una persona, «freed» = tolto a mano dal terminale,
+   *  «finished» = task già concluso (il log l'ha già detto, non si aggiunge niente). */
+  clearTask: (id: string, reason: ClearReason) => void;
   /** Increase every agent's hunger over time (driven by HungerBridge). */
   growHunger: (amount: number) => void;
   /** Reduce a single agent's hunger (e.g. a manual "snack"). */
@@ -733,7 +745,7 @@ export const useStore = create<State>()(
     if (status === "done") {
       setTimeout(() => {
         const agent = get().agents.find((x) => x.id === id);
-        if (agent?.status === "done" && agent.task) get().clearTask(id);
+        if (agent?.status === "done" && agent.task) get().clearTask(id, "finished");
       }, 1500);
     }
   },
@@ -798,12 +810,12 @@ export const useStore = create<State>()(
       get().log({ agentId: id, agentName: a.name, color: a.color, level: "SUCCESS", message: `Task completato: ${a.task.title}${by}` });
       setTimeout(() => {
         const agent = get().agents.find((x) => x.id === id);
-        if (agent?.status === "done" && agent.task) get().clearTask(id);
+        if (agent?.status === "done" && agent.task) get().clearTask(id, "finished");
       }, 1500);
     }
   },
 
-  clearTask: (id) => {
+  clearTask: (id, reason) => {
     const a = get().agents.find((x) => x.id === id);
     set((s) => ({
       agents: s.agents.map((x) => {
@@ -812,7 +824,8 @@ export const useStore = create<State>()(
         return { ...x, task: null, status: "idle", energy, mood: moodFor("idle", energy, x.hunger, x.mood) };
       }),
     }));
-    if (a) get().log({ agentId: id, agentName: a.name, color: a.color, level: "IDLE", message: "Task annullato · ora inattivo" });
+    const message = CLEAR_LOG[reason];
+    if (a && message) get().log({ agentId: id, agentName: a.name, color: a.color, level: "IDLE", message });
   },
 
   growHunger: (amount) =>
@@ -1246,7 +1259,7 @@ export const useStore = create<State>()(
     if (e.status === "idle") {
       setTimeout(() => {
         const agent = get().agents.find((x) => x.id === e.agentId);
-        if (agent?.task && agent.status === "idle") get().clearTask(e.agentId);
+        if (agent?.task && agent.status === "idle") get().clearTask(e.agentId, "finished");
       }, 900);
     }
 

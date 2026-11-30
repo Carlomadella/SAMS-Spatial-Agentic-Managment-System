@@ -129,7 +129,7 @@ export function Terminal() {
         if (!arg) { push({ kind: "err", text: "uso: clear-task <agente>" }); break; }
         const a = resolveAgentByToken(s.agents, arg);
         if (!a) { push({ kind: "err", text: `agente non trovato: ${arg}` }); break; }
-        s.clearTask(a.id);
+        s.clearTask(a.id, "freed");
         push({ kind: "ok", text: `✓ ${a.name} è ora idle` });
         break;
       }

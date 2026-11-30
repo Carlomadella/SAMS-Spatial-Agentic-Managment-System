@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useStore } from "./useStore";
 import { SEED_AGENTS } from "../data/seed";
 import { liveAgentPositions } from "../lib/worldsim";
@@ -438,7 +438,7 @@ describe("energy & mood", () => {
     useStore.getState().assignTask(id, "T", "b");
     useStore.getState().updateProgress(id, 70); // drain 10
     const before = useStore.getState().agents.find((x) => x.id === id)!.energy;
-    useStore.getState().clearTask(id);
+    useStore.getState().clearTask(id, "cancelled");
     const after = useStore.getState().agents.find((x) => x.id === id)!.energy;
     expect(after).toBeGreaterThan(before);
     expect(after).toBeLessThanOrEqual(100);
@@ -562,10 +562,47 @@ describe("agent lifecycle", () => {
     expect(agent(id)).toBeUndefined();
   });
 
+  // Simulazioni 21/11 e 30/11: a ogni task finito (anche bene) il Log eventi scriveva
+  // «Task annullato · ora inattivo», come se qualcuno l'avesse annullato.
+  it("un task finito non scrive «Task annullato» nel log", () => {
+    vi.useFakeTimers();
+    try {
+      const id = firstId();
+      useStore.getState().assignTask(id, "T", "b");
+      useStore.getState().applyRemote({ agentId: id, status: "done", progress: 100 });
+      useStore.getState().setStatus(id, "done");
+      vi.advanceTimersByTime(2000);
+      expect(agent(id)!.task).toBeNull();
+      expect(useStore.getState().events.some((e) => /annullato/i.test(e.message))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("un task finito senza modifiche (idle dal runtime) non scrive «Task annullato»", () => {
+    vi.useFakeTimers();
+    try {
+      const id = firstId();
+      useStore.getState().assignTask(id, "T", "b");
+      useStore.getState().applyRemote({ agentId: id, status: "idle" });
+      vi.advanceTimersByTime(2000);
+      expect(useStore.getState().events.some((e) => /annullato/i.test(e.message))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("annullare un task lo scrive nel log", () => {
+    const id = firstId();
+    useStore.getState().assignTask(id, "T", "b");
+    useStore.getState().clearTask(id, "cancelled");
+    expect(useStore.getState().events.at(-1)?.message).toBe("Task annullato · ora inattivo");
+  });
+
   it("clearTask resets the task and returns the agent to idle", () => {
     const id = firstId();
     useStore.getState().assignTask(id, "T", "b");
-    useStore.getState().clearTask(id);
+    useStore.getState().clearTask(id, "cancelled");
     const a = agent(id)!;
     expect(a.task).toBeNull();
     expect(a.status).toBe("idle");
