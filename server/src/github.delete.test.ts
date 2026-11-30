@@ -55,3 +55,30 @@ describe("commit di un workflow senza lo scope workflow", () => {
     );
   });
 });
+
+// Simulazione 30/11: con il collegamento senza lo scope workflow GitHub non ha risposto col
+// messaggio «without workflow scope» ma con un 404 alla creazione dell'albero. Anche quel
+// 404 va spiegato, ma solo se il commit tocca .github/workflows/.
+describe("404 nel commit di un workflow", () => {
+  const stub404OnTree = () =>
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes("/git/ref/heads/")) return json(200, { object: { sha: "h" } });
+      if (u.includes("/git/commits/h")) return json(200, { tree: { sha: "t" } });
+      if (u.endsWith("/git/trees")) return json(404, { message: "Not Found" });
+      return json(200, {});
+    }));
+
+  it("spiega come dare il permesso workflow", async () => {
+    stub404OnTree();
+    await expect(writeFilesAtomic([{ path: ".github/workflows/ci.yml", content: "on: push" }], "b", "ci")).rejects.toThrow(
+      /permesso «workflow».*Il tuo GitHub.*Scollega.*Collega GitHub/,
+    );
+  });
+
+  it("per un commit senza file della CI resta il 404 di GitHub", async () => {
+    stub404OnTree();
+    await expect(writeFilesAtomic([{ path: "src/a.ts", content: "x" }], "b", "m")).rejects.toThrow(/404/);
+    await expect(writeFilesAtomic([{ path: "src/a.ts", content: "x" }], "b", "m")).rejects.not.toThrow(/workflow/);
+  });
+});

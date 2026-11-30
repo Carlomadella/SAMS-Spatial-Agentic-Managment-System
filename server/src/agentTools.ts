@@ -22,7 +22,8 @@ import {
   triggerWorkflow,
   listFiles,
   listFilesRecursive,
-  safeTreePath,
+  isWorkflowPath,
+  WORKFLOW_SCOPE_HINT,
   downloadTarball,
   listIssuesForAgent,
   commentOnIssue,
@@ -539,6 +540,9 @@ export interface ToolContext {
    *  workflow_dispatch). Simulazione 21/11: il modello riprovava con altri nomi e chiudeva
    *  senza dire che i test non erano girati → SAMS blocca i tentativi e lo scrive lui. */
   ciNotRun?: "no-workflows" | "failed";
+  /** GitHub ha rifiutato un file della CI per lo scope workflow mancante: in questo task
+   *  nessuna scrittura in .github/workflows/ può riuscire (simulazione 30/11). */
+  workflowScopeMissing?: boolean;
   /** almeno un workflow è stato avviato davvero in questo task */
   ciStarted?: boolean;
   /** merge chiesto con gh_merge_pr: SAMS non lo esegue, lo mette in attesa di una persona */
@@ -838,24 +842,9 @@ async function readManyFiles(paths: string[], ctx: ToolContext): Promise<string>
  * Controllo dei permessi prima di eseguire uno strumento. null = si può procedere;
  * altrimenti il testo da restituire al modello come risultato (azione non eseguita).
  */
-/**
- * Un percorso che finisce in .github/workflows/. Si normalizza come fa il commit
- * (safeTreePath: segmenti vuoti e "." tolti), così ".github//workflows/x.yml" non passa
- * come file qualsiasi (revisione di sicurezza 28/11). Le barre rovesciate contano come "/"
- * per prudenza; un percorso che il commit rifiuterebbe ("..") è trattato come CI: in
- * dubbio si chiede. Gli spazi si tolgono ai lati e attorno a ogni segmento (gh_delete_files
- * fa trim dei percorsi): meglio una richiesta in più che un workflow che sfugge.
- */
-export function isWorkflowPath(p: string): boolean {
-  let parts: string[];
-  try {
-    const spaced = p.replace(/\\/g, "/").split("/").map((s) => s.trim()).join("/");
-    parts = safeTreePath(spaced).split("/");
-  } catch {
-    return true;
-  }
-  return parts.length >= 3 && parts[0]!.toLowerCase() === ".github" && parts[1]!.toLowerCase() === "workflows";
-}
+// isWorkflowPath vive in github.ts (serve anche al commit per spiegare il 404 dello scope
+// workflow); si riesporta da qui per chi la importava già.
+export { isWorkflowPath };
 
 /** I percorsi che uno strumento di scrittura vuole toccare. */
 function pathsOfWrite(name: string, args: Record<string, unknown>): string[] {
@@ -932,6 +921,12 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
   if (ctx.stepsLeft === 0 && !FINAL_STEP_TOOLS.has(name)) {
     emit({ agentId, agentName, level: "WARN", message: `${name} rifiutato: ultimo passo, solo strumenti per concludere` });
     return `ERRORE: all'ultimo passo non puoi usare ${name}. Lascia il risultato (commento, file o nota) e chiama done.`;
+  }
+  // Scope workflow già risultato mancante: un altro tentativo sui file della CI fallirebbe
+  // uguale, quindi non si chiede il permesso a una persona e non si chiama GitHub.
+  if (ctx.workflowScopeMissing && pathsOfWrite(name, args).some(isWorkflowPath)) {
+    emit({ agentId, agentName, level: "WARN", message: `${name} non eseguito: manca il permesso «workflow» su GitHub (tentativo ripetuto bloccato)` });
+    return `GIÀ VERIFICATO in questo task: ${WORKFLOW_SCOPE_HINT} Non riprovare con nessuno strumento: prosegui senza la CI e scrivi nel riassunto cosa serve.`;
   }
   // Permessi per gruppo (idea 2): spento → rifiutato; chiedi prima → si aspetta una persona.
   const denied = await permissionGate(name, args, ctx);
@@ -1266,8 +1261,13 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       result = `strumento sconosciuto: ${name}`;
     }
   } catch (err) {
-    const msg = notFoundMessage(name, args, ctx, err) ?? (err as Error).message;
+    const scopeMissing = err instanceof HttpError && err.message === WORKFLOW_SCOPE_HINT;
+    const msg = scopeMissing ? WORKFLOW_SCOPE_HINT : (notFoundMessage(name, args, ctx, err) ?? (err as Error).message);
     result = `ERRORE: ${msg}`;
+    if (scopeMissing) {
+      ctx.workflowScopeMissing = true;
+      result += " Non riprovare con gh_write_file o altri strumenti: senza quel permesso nessuna scrittura in .github/workflows/ può riuscire.";
+    }
     emit({ agentId, agentName, level: "WARN", message: `${name}: ${msg}` });
   }
   // Punto di lavoro (idea 5): cosa ha fatto, per riprendere al tentativo dopo.
