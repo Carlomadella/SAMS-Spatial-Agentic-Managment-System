@@ -41,10 +41,17 @@ export interface WriteScope {
 /** Richieste in attesa, per agente (dallo stream e, a pagina appena aperta, dal server). */
 export const usePermissionRequests = create<{ pending: Record<string, PermissionRequest> }>(() => ({ pending: {} }));
 
+/** Contatore degli eventi dello stream per agente: un elenco chiesto al server prima di un
+ *  evento è più vecchio di quell'evento e non deve sovrascriverlo (30/11: una richiesta
+ *  arrivata mentre l'elenco era in viaggio spariva finché non si ricaricava la pagina). */
+let eventSeq = 0;
+const lastEventSeq = new Map<string, number>();
+
 /** Aggiorna le richieste da un evento dello stream (campo `permissionRequest`). */
 export function notePermissionEvent(e: { agentId?: string; agentName?: string; permissionRequest?: Omit<PermissionRequest, "agentId" | "agentName"> | null }): void {
   if (!e.agentId || e.permissionRequest === undefined) return;
   const id = e.agentId;
+  lastEventSeq.set(id, ++eventSeq);
   usePermissionRequests.setState((s) => {
     const pending = { ...s.pending };
     if (e.permissionRequest) pending[id] = { agentId: id, agentName: e.agentName ?? id, ...e.permissionRequest };
@@ -73,9 +80,19 @@ export async function fetchAgentPermissions(agentId: string): Promise<AgentPermi
 }
 
 export async function refreshPendingPermissions(): Promise<void> {
+  const startSeq = eventSeq;
   try {
     const list = await asJson<PermissionRequest[]>(await fetch(`${BASE}/api/permissions-pending`, { headers: authHeaders(false) }));
-    usePermissionRequests.setState({ pending: Object.fromEntries(list.map((r) => [r.agentId, r])) });
+    usePermissionRequests.setState((s) => {
+      const pending: Record<string, PermissionRequest> = Object.fromEntries(list.map((r) => [r.agentId, r]));
+      // Per gli agenti con un evento arrivato dopo la partenza dell'elenco vale lo stream.
+      for (const [agentId, seq] of lastEventSeq) {
+        if (seq <= startSeq) continue;
+        if (s.pending[agentId]) pending[agentId] = s.pending[agentId];
+        else delete pending[agentId];
+      }
+      return { pending };
+    });
   } catch {
     /* runtime vecchio o offline: restano quelle dello stream */
   }
@@ -99,7 +116,14 @@ export async function answerPermissionRemote(agentId: string, requestId: string,
       body: JSON.stringify({ decision, requestId, actor: viewerName() }),
     }),
   );
-  notePermissionEvent({ agentId, permissionRequest: null });
+  // Toglie solo la richiesta a cui si è risposto: se intanto dallo stream ne è arrivata
+  // un'altra dello stesso agente, quella resta visibile.
+  usePermissionRequests.setState((s) => {
+    if (s.pending[agentId]?.id !== requestId) return s;
+    const pending = { ...s.pending };
+    delete pending[agentId];
+    return { pending };
+  });
 }
 
 /** Salva i due elenchi di percorsi di scrittura; il server li valida e risponde con l'errore. */
