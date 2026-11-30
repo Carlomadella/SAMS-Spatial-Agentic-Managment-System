@@ -429,7 +429,7 @@ export function AgentInspector() {
                       log({ agentId: agent.id, agentName: agent.name, color: agent.color, level: "ERROR", message: `Annullamento: ${err.message}` }),
                     );
                   }
-                  clearTask(agent.id);
+                  clearTask(agent.id, "cancelled");
                 }}
                 className="mt-1 text-[11px] text-mut hover:text-rose-300"
               >

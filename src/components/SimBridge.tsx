@@ -101,7 +101,7 @@ export function SimBridge() {
         ) {
           setTimeout(() => {
             const fresh = useStore.getState().agents.find((a) => a.id === agent.id);
-            if (fresh?.status === "review") useStore.getState().clearTask(agent.id);
+            if (fresh?.status === "review") useStore.getState().clearTask(agent.id, "finished");
           }, 2500);
         }
       }
