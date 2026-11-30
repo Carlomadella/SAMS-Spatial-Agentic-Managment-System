@@ -871,6 +871,9 @@ export const OUT_OF_SCOPE_LABEL = "Fuori dai percorsi permessi";
 export async function permissionGate(name: string, args: Record<string, unknown>, ctx: ToolContext): Promise<string | null> {
   const group = groupOfTool(name);
   if (!group || !ctx.perms) return null;
+  // La repo è già risultata senza CI in questo task: il nuovo avvio non arriva a GitHub
+  // (lo blocca l'esecuzione dello strumento), quindi non si disturba una persona per niente.
+  if (name === "gh_trigger_workflow" && ctx.ciNotRun === "no-workflows") return null;
   const { agentId, agentName, emit } = ctx;
   let mode = currentMode(agentId, group, ctx.perms);
   // Doc 28/11, D1: un workflow gira con i segreti della repo. Scriverlo o eliminarlo lo
