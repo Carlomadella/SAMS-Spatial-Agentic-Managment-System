@@ -26,6 +26,15 @@ describe("sanitizeWorldAgent", () => {
 
   // 25/11: chi rileggeva GET /api/world e lo rimandava in POST perdeva il segno di
   // cancellazione qui, e il server resuscitava i sei agenti colorati.
+  // Simulazione 21/11 (punto 4): i task della simulazione sono lunghi ~1000 caratteri e lo
+  // snapshot li tagliava a 200; dopo un ricaricamento la stanza mostrava (e riproponeva)
+  // un task monco. Vale lo stesso limite del titolo dei task in coda e nello storico (4000).
+  it("conserva il testo intero del task fino a 4000 caratteri", () => {
+    const long = "x".repeat(1200);
+    expect(sanitizeWorldAgent({ id: "a1", task: long })?.task).toBe(long);
+    expect(sanitizeWorldAgent({ id: "a1", task: "y".repeat(5000) })?.task).toHaveLength(4000);
+  });
+
   it("conserva il segno di cancellazione, e solo se è true", () => {
     expect(sanitizeWorldAgent({ id: "a1", deleted: true })).toMatchObject({ id: "a1", deleted: true });
     expect(sanitizeWorldAgent({ id: "a1", deleted: "sì" })).not.toHaveProperty("deleted");
