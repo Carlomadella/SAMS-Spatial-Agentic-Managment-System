@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { openDb } from "./db";
 import { createTask, insertEvent } from "./tasks";
 import type { WorldAgentSnapshot } from "./worldState";
-import { filesOfWriteMessage, findWriter, resolveColleague, squadKey, squadMates, writerSummaries } from "./colleagues";
+import { ANSWER_STEPS, askColleague, filesOfWriteMessage, findWriter, MAX_QUESTIONS, resolveColleague, setAnswerRunner, squadKey, squadMates, WAIT_MS, writerSummaries } from "./colleagues";
+import type { ToolContext } from "./agentTools";
+import { beginRun, currentRun, endRun, requestCancel, resetRuns, TaskCancelledError } from "./taskRuns";
+import type { AssignBody, WireEvent } from "./types";
+import { recordRequest, setAgentCap } from "./usage";
 
 const agent = (id: string, name: string, squad: string, over: Partial<WorldAgentSnapshot> = {}): WorldAgentSnapshot => ({
   id, name, color: "#fff", role: "", status: "idle", task: null, progress: 0, squad, ...over,
@@ -90,5 +94,116 @@ describe("colleghi — chi risponde", () => {
     const r = await resolveColleague({ agents: team, askerId: "red", target: "Sim-Dev", files: [], db });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(/compagni di Squadra/);
+  });
+});
+
+describe("colleghi — la domanda (askColleague)", () => {
+  type Runner = Parameters<typeof setAnswerRunner>[0];
+  const asker = (over: Partial<ToolContext> = {}) => {
+    const events: WireEvent[] = [];
+    const ctx = {
+      s: {} as ToolContext["s"], agentId: "coll", agentName: "Sim-Collaudatore", title: "T", branch: "sams/pr3",
+      requireApproval: false, emit: (e: WireEvent) => events.push(e), wroteFiles: false, notionWrote: false,
+      branchReady: true, doneSummary: "", finished: false, progress: 10, stagedFiles: [], ...over,
+    } as ToolContext;
+    return { ctx, events };
+  };
+  const answering = (text: string, seen: AssignBody[] = []): Runner => async (body) => {
+    seen.push(body);
+    body.answer?.onAnswer(text);
+  };
+  const deps = async (over: { now?: () => number; sleep?: (ms: number) => Promise<void> } = {}) => ({
+    db: await openDb(":memory:"), agents: team, sleep: over.sleep ?? (async () => {}), now: over.now ?? (() => 0),
+  });
+
+  afterEach(() => {
+    resetRuns();
+    setAnswerRunner(null);
+  });
+
+  it("il collega risponde sul branch di chi chiede, con le sue istruzioni, in 4 passi", async () => {
+    const seen: AssignBody[] = [];
+    setAnswerRunner(answering("perché l'id arriva come stringa", seen));
+    const agents = team.map((a) => (a.id === "dev" ? { ...a, instructions: "Scrivi solo TypeScript" } : a));
+    beginRun("coll", "T");
+    const { ctx, events } = asker();
+    const out = await askColleague(ctx, { question: "perché req.params.id è una stringa?", target: "Sim-Dev" }, { ...(await deps()), agents });
+    expect(out).toMatch(/^Risposta di Sim-Dev:\nperché l'id arriva come stringa/);
+    expect(seen[0]).toMatchObject({ agentId: "dev", branch: "sams/pr3", instructions: "Scrivi solo TypeScript" });
+    expect(seen[0].answer?.maxSteps).toBe(ANSWER_STEPS);
+    expect(ANSWER_STEPS).toBe(4);
+    expect(currentRun("dev")).toBeNull(); // libero dopo la risposta
+    expect(ctx.questionsAsked).toBe(1);
+    expect(events.some((e) => /❓ Chiede a Sim-Dev/.test(String(e.message)))).toBe(true);
+  });
+
+  it("dopo 3 risposte la quarta domanda non parte", async () => {
+    const seen: AssignBody[] = [];
+    setAnswerRunner(answering("x", seen));
+    const { ctx } = asker({ questionsAsked: MAX_QUESTIONS });
+    expect(MAX_QUESTIONS).toBe(3);
+    expect(await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps())).toMatch(/già fatto 3 domande/);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("collega occupato oltre 5 minuti: «occupato», non conta e non lo disturba", async () => {
+    const seen: AssignBody[] = [];
+    setAnswerRunner(answering("x", seen));
+    beginRun("dev", "il suo task");
+    let t = 0;
+    const { ctx } = asker();
+    const out = await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps({ now: () => t, sleep: async (ms) => { t += ms; } }));
+    expect(out).toMatch(/Sim-Dev è occupato/);
+    expect(t).toBeGreaterThanOrEqual(WAIT_MS);
+    expect(ctx.questionsAsked ?? 0).toBe(0);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("collega occupato che si libera: aspetta e poi risponde", async () => {
+    setAnswerRunner(answering("eccomi"));
+    beginRun("dev", "il suo task");
+    let giri = 0;
+    const { ctx } = asker();
+    const out = await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps({ sleep: async () => { if (++giri === 2) endRun("dev"); } }));
+    expect(out).toMatch(/eccomi/);
+    expect(giri).toBe(2);
+  });
+
+  it("chi chiede viene annullato mentre aspetta: si ferma tutto", async () => {
+    setAnswerRunner(answering("x"));
+    beginRun("dev", "il suo task");
+    beginRun("coll", "T");
+    const { ctx } = asker();
+    const p = askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps({ sleep: async () => { requestCancel("coll", "Carlo"); } }));
+    await expect(p).rejects.toBeInstanceOf(TaskCancelledError);
+  });
+
+  it("il collega non riesce a rispondere (quota): errore leggibile e collega libero", async () => {
+    setAnswerRunner(async () => { throw new Error("429 quota finita"); });
+    const { ctx } = asker();
+    expect(await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps())).toMatch(/^ERRORE: Sim-Dev non ha potuto rispondere: 429/);
+    expect(currentRun("dev")).toBeNull();
+  });
+
+  it("provider senza modo risposta: non disponibile", async () => {
+    const { ctx } = asker();
+    expect(await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps())).toMatch(/non disponibile con questo provider/);
+  });
+
+  it("tetto giornaliero del collega raggiunto: niente risposta", async () => {
+    const seen: AssignBody[] = [];
+    setAnswerRunner(answering("x", seen));
+    const d = await deps({ now: () => Date.now() });
+    await setAgentCap(d.db, "dev", 1, "Carlo");
+    await recordRequest(d.db, "dev", "openrouter", 10);
+    const { ctx } = asker();
+    expect(await askColleague(ctx, { question: "q", target: "Sim-Dev" }, d)).toMatch(/tetto giornaliero/);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("domanda vuota: errore", async () => {
+    setAnswerRunner(answering("x"));
+    const { ctx } = asker();
+    expect(await askColleague(ctx, { question: "  ", target: "Sim-Dev" }, await deps())).toMatch(/^ERRORE/);
   });
 });

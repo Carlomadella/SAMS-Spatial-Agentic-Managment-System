@@ -3,7 +3,12 @@
  * domanda a un compagno di Squadra, che risponde con un mini-task di sola lettura.
  * Qui: chi può rispondere (Squadra e storico dei task) e lo svolgimento della domanda.
  */
+import type { ToolContext } from "./agentTools";
+import { db as defaultDb, loadWorldAgents } from "./db";
 import type { SqlRunner } from "./sql";
+import { beginRun, currentRun, endRun, TaskCancelledError, throwIfCancelled } from "./taskRuns";
+import type { AssignBody, WireEvent } from "./types";
+import { agentRequestsToday, getAgentCap } from "./usage";
 import type { WorldAgentSnapshot } from "./worldState";
 
 /** Squadra confrontabile: senza maiuscole né spazi ai bordi ("" = nessuna Squadra). */
@@ -104,4 +109,124 @@ export async function resolveColleague(o: {
   return agent
     ? { ok: true, agent }
     : { ok: false, error: `nessun compagno ha scritto quei file: indica a chi chiedere con "target". Compagni: ${names}.` };
+}
+
+// --- la domanda ----------------------------------------------------------------------------
+
+/** Domande con risposta per task (doc 01/12, D4). */
+export const MAX_QUESTIONS = 3;
+/** Quanto aspetta una domanda se il collega è occupato (D2 = a), e ogni quanto riguarda. */
+export const WAIT_MS = 5 * 60_000;
+export const POLL_MS = 5_000;
+/** Passi del mini-task con cui il collega risponde. */
+export const ANSWER_STEPS = 4;
+
+/** Esegue il mini-task di risposta col provider attivo (lo registra server.ts). */
+export type AnswerRunner = (body: AssignBody) => Promise<void>;
+
+let runner: AnswerRunner | null = null;
+let colleagueEmit: (e: WireEvent) => void = () => {};
+
+/** null = il provider attivo non sa rispondere (es. Managed Agents). `emit` porta alla UI
+ *  gli eventi del collega (non finiscono nella storia del task di chi chiede). */
+export function setAnswerRunner(r: AnswerRunner | null, emit?: (e: WireEvent) => void): void {
+  runner = r;
+  colleagueEmit = emit ?? (() => {});
+}
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+interface AskDeps {
+  db?: SqlRunner;
+  agents?: WorldAgentSnapshot[];
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+}
+
+const NL = "\n";
+
+/** Il primo messaggio per il collega: la domanda, dove guardare e cosa aveva fatto lui. */
+function answerContext(from: string, question: string, branch: string, files: string[], summaries: string[]): string {
+  const parts = [
+    `${from} (della tua Squadra) ti fa questa domanda:${NL}${question}`,
+    `Il lavoro di cui parla è sul branch ${branch}: leggi i file da lì.`,
+  ];
+  if (files.length) parts.push(`File in questione: ${files.join(", ")}`);
+  if (summaries.length) {
+    const list = summaries.map((s) => `- ${clip(s, 800)}`).join(NL);
+    parts.push(`Riassunti dei tuoi task che hanno scritto questi file (più recenti prima):${NL}${list}`);
+  }
+  return parts.join(NL + NL);
+}
+
+/**
+ * ask_agent: sceglie il collega, aspetta che sia libero (al massimo WAIT_MS), lo fa
+ * rispondere in sola lettura e restituisce la risposta. Il testo restituito va al modello.
+ */
+export async function askColleague(
+  ctx: ToolContext,
+  args: { question: string; target?: string; files?: string[] },
+  deps: AskDeps = {},
+): Promise<string> {
+  const question = (args.question ?? "").trim();
+  if (!question) return "ERRORE: scrivi la domanda in \"question\".";
+  if ((ctx.questionsAsked ?? 0) >= MAX_QUESTIONS) {
+    return `Hai già fatto ${MAX_QUESTIONS} domande in questo task: continua da solo.`;
+  }
+  const run = runner;
+  if (!run) return "Chiedere a un collega: non disponibile con questo provider.";
+
+  const db = deps.db ?? defaultDb();
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const files = (args.files ?? []).map((f) => String(f).trim()).filter(Boolean);
+  const agents = deps.agents ?? (await loadWorldAgents(db));
+  const choice = await resolveColleague({ agents, askerId: ctx.agentId, target: args.target ?? "", files, db });
+  if (!choice.ok) return `ERRORE: ${choice.error}`;
+  const mate = choice.agent;
+
+  const cap = await getAgentCap(db, mate.id);
+  if (cap > 0 && (await agentRequestsToday(db, mate.id, now())) >= cap) {
+    return `${mate.name} ha raggiunto il tetto giornaliero di richieste: oggi non può rispondere. Continua da solo.`;
+  }
+
+  ctx.emit({ agentId: ctx.agentId, agentName: ctx.agentName, level: "INFO", message: `❓ Chiede a ${mate.name}: ${clip(question, 160)}` });
+
+  // Collega occupato (in un task o in un'altra risposta): si aspetta senza consumare passi.
+  const title = clip(`Risponde a ${ctx.agentName}: ${question}`, 200);
+  const deadline = now() + WAIT_MS;
+  while (currentRun(mate.id) || !beginRun(mate.id, title)) {
+    throwIfCancelled(ctx.agentId);
+    if (now() >= deadline) {
+      return `${mate.name} è occupato da più di ${WAIT_MS / 60_000} minuti: riprova più tardi o continua da solo.`;
+    }
+    await sleep(POLL_MS);
+  }
+
+  let text = "";
+  try {
+    throwIfCancelled(ctx.agentId);
+    const summaries = await writerSummaries(db, mate.id, files);
+    await run({
+      agentId: mate.id,
+      agentName: mate.name,
+      title,
+      branch: ctx.branch,
+      instructions: mate.instructions ?? "",
+      extraContext: answerContext(ctx.agentName, question, ctx.branch, files, summaries),
+      answer: { from: ctx.agentName, question, maxSteps: ANSWER_STEPS, onAnswer: (t) => { text = t; } },
+    });
+  } catch (err) {
+    if (err instanceof TaskCancelledError) throw err;
+    return `ERRORE: ${mate.name} non ha potuto rispondere: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    endRun(mate.id);
+    colleagueEmit({ agentId: mate.id, agentName: mate.name, status: "idle", progress: 0, level: "INFO", message: `💬 Ha risposto a ${ctx.agentName}` });
+  }
+
+  text = text.trim();
+  if (!text) return `${mate.name} non ha dato una risposta. Continua da solo.`;
+  ctx.questionsAsked = (ctx.questionsAsked ?? 0) + 1;
+  ctx.emit({ agentId: ctx.agentId, agentName: ctx.agentName, level: "INFO", message: `💬 Risposta di ${mate.name}: ${clip(text, 200)}` });
+  return `Risposta di ${mate.name}:${NL}${text}`;
 }

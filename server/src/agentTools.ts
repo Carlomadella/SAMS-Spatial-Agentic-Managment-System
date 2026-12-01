@@ -563,6 +563,10 @@ export interface ToolContext {
   ciStarted?: boolean;
   /** merge chiesto con gh_merge_pr: SAMS non lo esegue, lo mette in attesa di una persona */
   mergeRequest?: { prNumber: number; method: "merge" | "squash" | "rebase"; headSha: string; headRef: string; baseRef: string; title: string };
+  /** domande a un collega con risposta in questo task (ask_agent, massimo 3) */
+  questionsAsked?: number;
+  /** il task è la risposta a una domanda di un collega: si può solo leggere */
+  answerMode?: boolean;
   /** permessi per gruppo di strumenti (idea 2); assenti = nessun controllo (test, vecchi percorsi) */
   perms?: Permissions;
   /** percorsi di scrittura dell'agente letti all'avvio (design 29/11); assenti = nessun limite */
