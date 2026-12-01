@@ -111,6 +111,22 @@ export function str(v: unknown): string {
   return typeof v === "string" ? v : v == null ? "" : JSON.stringify(v);
 }
 
+/**
+ * Un argomento-lista dello strumento. Alcuni modelli (Nemotron :free, simulazione 01/12)
+ * passano la lista come testo JSON: la si accetta, così scrittura e controllo dei permessi
+ * vedono gli stessi elementi. Qualunque altra cosa = lista vuota.
+ */
+export function listArg(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (typeof v !== "string") return [];
+  try {
+    const parsed: unknown = JSON.parse(v);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 // --- provider-neutral tool specs -------------------------------------------
 export interface ToolSpec {
   name: string;
@@ -849,8 +865,8 @@ export { isWorkflowPath };
 /** I percorsi che uno strumento di scrittura vuole toccare. */
 function pathsOfWrite(name: string, args: Record<string, unknown>): string[] {
   if (name === "gh_write_file") return [str(args.path)];
-  if (name === "gh_write_files") return (Array.isArray(args.files) ? args.files : []).map((f) => str((f as Record<string, unknown>)?.path));
-  if (name === "gh_delete_files") return (Array.isArray(args.paths) ? args.paths : []).map(str);
+  if (name === "gh_write_files") return listArg(args.files).map((f) => str((f as Record<string, unknown>)?.path));
+  if (name === "gh_delete_files") return listArg(args.paths).map(str);
   return [];
 }
 
@@ -967,8 +983,8 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       result = searchFiles(ctx.searchCache.files, query, str(args.path));
       emit({ agentId, agentName, progress, level: "INFO", message: `cerca "${truncate(query, 60)}"` });
     } else if (name === "gh_read_files") {
-      result = await readManyFiles(Array.isArray(args.paths) ? args.paths.map(str).filter(Boolean) : [], ctx);
-      emit({ agentId, agentName, progress, level: "INFO", message: `read ${Array.isArray(args.paths) ? args.paths.length : 0} file` });
+      result = await readManyFiles(listArg(args.paths).map(str).filter(Boolean), ctx);
+      emit({ agentId, agentName, progress, level: "INFO", message: `read ${listArg(args.paths).length} file` });
     } else if (name === "gh_read_file") {
       const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
       const full = await onTaskBranch(ctx, (ref) => readFile(str(args.path), ref));
@@ -999,12 +1015,16 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       const warn = noteFileCheck(ctx, filePath, fileContent);
       if (warn) result = `ok\n\n${warn}`;
     } else if (name === "gh_write_files") {
-      const rawFiles = Array.isArray(args.files) ? args.files as Array<Record<string, unknown>> : [];
+      const rawFiles = listArg(args.files).filter((f): f is Record<string, unknown> => typeof f === "object" && f !== null);
       const files = rawFiles
         .filter((f) => typeof f.path === "string" && typeof f.content === "string")
         .map((f) => ({ path: str(f.path), content: str(f.content) }));
       if (files.length === 0) {
-        result = "ERRORE: nessun file valido nella lista";
+        // Detto anche nel log: prima il modello riceveva l'errore e la persona vedeva solo
+        // una nuova richiesta di permesso per lo stesso tentativo.
+        emit({ agentId, agentName, progress, level: "ERROR", message: "gh_write_files: nessun file valido nella lista" });
+        result = 'ERRORE: nessun file valido nella lista. "files" deve essere una lista di oggetti, ' +
+          'es. [{"path": "src/a.ts", "content": "..."}], con path e content come testo.';
       } else {
         const commitMsg = str(args.message) || `SAMS: ${truncate(ctx.title, COMMIT_MSG_LIMIT)}`;
         if (mustStage(ctx)) {
@@ -1023,7 +1043,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
         if (warns.length) result = `${result}\n\n${warns.join("\n")}`;
       }
     } else if (name === "gh_delete_files") {
-      const paths = [...new Set((Array.isArray(args.paths) ? args.paths : []).map(str).map((p) => p.trim()).filter(Boolean))];
+      const paths = [...new Set(listArg(args.paths).map(str).map((p) => p.trim()).filter(Boolean))];
       if (paths.length === 0) return "ERRORE: indica almeno un file in paths";
       const commitMsg = str(args.message) || `SAMS: ${truncate(ctx.title, COMMIT_MSG_LIMIT)}`;
       if (mustStage(ctx)) {
@@ -1054,7 +1074,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       const issue = await createIssue(
         str(args.title),
         str(args.body),
-        Array.isArray(args.labels) ? (args.labels as unknown[]).map(String) : [],
+        listArg(args.labels).map(String),
       );
       result = `Issue #${issue.number}: ${issue.html_url}`;
       emit({ agentId, agentName, progress, level: "SUCCESS", message: `Issue #${issue.number} aperta` });
@@ -1223,7 +1243,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
         emit({ agentId, agentName, progress, level: "INFO", message: `🧠 Ricordati ${memories.length} memorie` });
       }
     } else if (name === "announce_plan") {
-      const steps = Array.isArray(args.steps) ? (args.steps as unknown[]).map(String) : [];
+      const steps = listArg(args.steps).map(String);
       result = "Piano ricevuto";
       emit({
         agentId, agentName, plan: steps, level: "INFO",
