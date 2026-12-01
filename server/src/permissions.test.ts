@@ -205,6 +205,10 @@ describe("permissionGate", () => {
       for (const [tool, args] of [
         ["gh_write_file", { path: "./.GitHub/Workflows/test.yml", content: "x" }],
         ["gh_delete_files", { paths: [".github/workflows/old.yml"] }],
+        // Alcuni modelli (Nemotron :free, 01/12) passano la lista come testo JSON: il
+        // controllo deve vedere i percorsi lo stesso, altrimenti salterebbe.
+        ["gh_write_files", { files: JSON.stringify([{ path: ".github/workflows/ci.yml", content: "on: push" }]) }],
+        ["gh_delete_files", { paths: JSON.stringify([".github/workflows/old.yml"]) }],
       ] as const) {
         const c = ctx(allowWrite());
         const p = permissionGate(tool, args, c);

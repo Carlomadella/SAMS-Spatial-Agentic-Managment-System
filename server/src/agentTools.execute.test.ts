@@ -97,6 +97,22 @@ describe("executeTool — control tools", () => {
     expect(await executeTool("gh_write_files", { files: "not-an-array", message: "x" }, ctx)).toMatch(/ERRORE/);
   });
 
+  // Simulazione 01/12: Nemotron passa la lista come testo JSON; SAMS la scartava senza dirlo
+  // nel log e l'agente chiedeva di nuovo il permesso per lo stesso tentativo fallito.
+  it("gh_write_files accetta la lista dei file scritta come testo JSON", async () => {
+    const { ctx } = mkCtx({ requireApproval: true, branchReady: true });
+    const files = JSON.stringify([{ path: "a.ts", content: "// a" }, { path: "b.ts", content: "// b" }]);
+    expect(await executeTool("gh_write_files", { files, message: "m" }, ctx)).toContain("staged");
+    expect(ctx.stagedFiles.map((f) => f.path)).toEqual(["a.ts", "b.ts"]);
+  });
+
+  it("gh_write_files con lista non valida lo scrive nel log e spiega il formato al modello", async () => {
+    const { ctx, events } = mkCtx();
+    const res = await executeTool("gh_write_files", { files: "not-an-array", message: "x" }, ctx);
+    expect(res).toMatch(/\[\{"path"/);
+    expect(events.some((e) => e.level === "ERROR" && /nessun file valido/.test(String(e.message)))).toBe(true);
+  });
+
   it("gh_write_files stages files when requireApproval=true (no network)", async () => {
     const { ctx } = mkCtx({ requireApproval: true, branchReady: true });
     const res = await executeTool("gh_write_files", {
