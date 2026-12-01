@@ -62,8 +62,6 @@ services:
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
-      - key: GROQ_API_KEY
-        sync: false
       # "Accedi con GitHub": every user connects their own GitHub and picks one of their
       # repos; the tasks they assign work there, with their token. Needs a GitHub OAuth
       # App whose callback is <SAMS_PUBLIC_URL>/api/github/callback (see docs/DEPLOY.md).

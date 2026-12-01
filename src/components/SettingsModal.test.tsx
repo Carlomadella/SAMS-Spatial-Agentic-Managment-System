@@ -7,7 +7,6 @@ const baseStatus = {
   provider: "openrouter",
   hasGeminiKey: false,
   hasAnthropicKey: false,
-  hasGroqKey: false,
   hasOpenrouterKey: true,
   hasOpenaiKey: false,
   hasGithubToken: true,

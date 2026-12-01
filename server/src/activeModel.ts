@@ -1,6 +1,5 @@
 import { getSettings } from "./config";
 import { geminiModel } from "./gemini";
-import { groqModel } from "./groq";
 import { openaiModel } from "./openai";
 import { openrouterModel } from "./openrouter";
 
@@ -16,8 +15,6 @@ export function activeModel(): string {
   switch (getSettings().provider) {
     case "gemini":
       return geminiModel();
-    case "groq":
-      return groqModel();
     case "openai":
       return openaiModel();
     case "openrouter":

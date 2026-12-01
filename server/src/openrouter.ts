@@ -29,7 +29,7 @@ import {
   type ToolContext,
 } from "./agentTools";
 
-// OpenRouter espone un endpoint OpenAI-compatible identico a quello di Groq, così
+// OpenRouter espone un endpoint OpenAI-compatible identico a quello di OpenAI, così
 // riusiamo lo stesso formato di messaggi/tool. Con un modello ":free" specifico si
 // resta sul piano gratuito con un comportamento prevedibile (a differenza del
 // router random `openrouter/free`, che cambia modello a ogni richiesta e rende

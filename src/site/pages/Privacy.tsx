@@ -84,7 +84,7 @@ export function Privacy() {
         <ul>
           <li>
             <strong>Fornitori di intelligenza artificiale</strong> (a seconda della configurazione: OpenRouter, Google
-            Gemini, Groq, Anthropic): ricevono il testo dei task, le istruzioni degli agenti e i file del repository
+            Gemini, OpenAI, Anthropic): ricevono il testo dei task, le istruzioni degli agenti e i file del repository
             che l&apos;agente legge. <strong>Non scrivere nei task dati personali o segreti</strong> che non vuoi
             mandare a questi servizi.
           </li>
