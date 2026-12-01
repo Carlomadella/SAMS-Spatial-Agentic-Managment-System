@@ -283,8 +283,17 @@ describe("executeTool — control tools", () => {
     const { ctx, events } = mkCtx();
     expect(await executeTool("gh_comment_issue", { issue_number: 3, body: "Corretto nel branch b" }, ctx)).toBe("Commento pubblicato: https://github.com/o/r/issues/3#c1");
     expect(String(f.mock.calls[0]![0])).toContain("/issues/3/comments");
-    expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ body: "Corretto nel branch b" });
+    // Firmato (01/12): su GitHub gli agenti scrivono tutti con lo stesso account.
+    expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ body: "Corretto nel branch b\n\n— Blue (agente SAMS)" });
     expect(events.some((e) => e.message === "Commento su issue #3")).toBe(true);
+  });
+
+  it("gh_comment_pr firma il commento con il nome dell'agente", async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ html_url: "https://github.com/o/r/pull/3#c2" }), { status: 201 }));
+    vi.stubGlobal("fetch", f);
+    const { ctx } = mkCtx();
+    await executeTool("gh_comment_pr", { pr_number: 3, body: "Revisione: 2 errori" }, ctx);
+    expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ body: "Revisione: 2 errori\n\n— Blue (agente SAMS)" });
   });
 
   it("validates pr_number before hitting the network", async () => {

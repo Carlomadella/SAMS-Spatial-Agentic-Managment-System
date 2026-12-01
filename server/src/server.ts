@@ -64,6 +64,7 @@ import { loadWriteScope, noteLiveScope, saveWriteScope, validateScope } from "./
 import { allPendingPermissions, answerPermission, cancelPermission, isPermGroup, isPermMode, loadPermissions, noteLiveMode, pendingPermission, PERM_GROUPS, permissionRows, setPermission } from "./permissions";
 import { agentRequestsToday, capBlockMessage, getAgentCap, providerDailyCap, sanitizeCap, setAgentCap, usageReport } from "./usage";
 import { noteTaskEnd } from "./usageLive";
+import { agentCommentsForBranch } from "./github"; // commenti tra agenti (01/12)
 
 const app = express();
 
@@ -1441,7 +1442,13 @@ async function launchTask(body: AssignBody, who: Launch, now: number): Promise<{
   const envBranch = repo ? null : envBaseBranch(body.environment, getSettings());
   // Tutto quello che l'agente manda alla UI finisce anche nella storia del task.
   const emit = recorder ? recorder.wrap(broadcast) : broadcast;
-  const run = () => runner(body, emit);
+  // Commenti tra agenti (01/12): il task legge sempre quello che gli altri agenti hanno scritto
+  // sulla PR del suo branch. Gira dentro il GitHub del task; un errore non lo ferma.
+  const run = async () => {
+    const others = await agentCommentsForBranch(body.branch ?? "", body.agentName || body.agentId);
+    if (others) body.extraContext = [body.extraContext, others].filter((x) => x && x.trim()).join("\n\n");
+    return runner(body, emit);
+  };
   const start = () => (envBranch ? runWithGithub({ baseBranch: envBranch }, run) : run());
   const inRepo = () => (repo ? runWithRepo(repo, start) : start());
   // Tutto il task sa chi l'ha avviato: il lavoro messo in attesa se lo porta dietro.
