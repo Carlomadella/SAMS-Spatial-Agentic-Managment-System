@@ -51,7 +51,8 @@ import { blockedUrlReason, guardedFetch } from "./netGuard";
 import { db, listMemory, logTask, setMemory } from "./db";
 import { emptyGarden, water } from "./garden/model";
 import { getStore } from "./garden/store";
-import type { PendingFile, WireEvent } from "./types";
+import type { AssignBody, PendingFile, WireEvent } from "./types";
+import { askColleague } from "./colleagues";
 import { throwIfCancelled } from "./taskRuns";
 import { noteToolStep } from "./checkpointLive";
 import { askPermission, currentMode, describeCall, groupLabel, groupOfTool, newRequestId, type Permissions } from "./permissions";
@@ -479,6 +480,20 @@ export function buildToolSpecs(
           context: { type: "string", description: "Contesto o istruzioni aggiuntive per il destinatario" },
         },
         required: ["target", "title"],
+      },
+    },
+    {
+      name: "ask_agent",
+      description:
+        "Fai una domanda a un compagno della tua Squadra (per esempio a chi ha scritto i file su cui sei bloccato) e ricevi la sua risposta. Massimo 3 domande per task.",
+      schema: {
+        type: "object",
+        properties: {
+          question: { type: "string", description: "La domanda, con il contesto che serve per rispondere (errore, riga, cosa hai già provato)" },
+          target: { type: "string", description: "Nome del compagno (vuoto = SAMS sceglie chi ha scritto per ultimo i file indicati)" },
+          files: { type: "array", items: { type: "string" }, description: "Percorsi dei file su cui verte la domanda" },
+        },
+        required: ["question"],
       },
     },
     {
@@ -950,6 +965,11 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
   // Task annullato da un utente: ci si ferma qui, prima di eseguire altro (fuori dal try,
   // così l'errore arriva fino a chi ha avviato il task invece di diventare un risultato).
   throwIfCancelled(agentId);
+  // Risposta a un collega (01/12): solo lettura, anche se il modello chiama altro.
+  if (ctx.answerMode && name !== "done" && groupOfTool(name) !== "read") {
+    emit({ agentId, agentName, level: "WARN", message: `${name} rifiutato: sta rispondendo a un collega (solo lettura)` });
+    return `ERRORE: mentre rispondi a un collega puoi solo leggere. Chiama done con la risposta.`;
+  }
   // Ultimo passo: il modello riceve solo gli strumenti per concludere, ma può chiamarne
   // altri lo stesso (collaudo 20/11: "read 0 file"). Qui il vincolo diventa effettivo.
   if (ctx.stepsLeft === 0 && !FINAL_STEP_TOOLS.has(name)) {
@@ -1270,6 +1290,8 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
         message: `→ Relay a ${relayTarget}: ${relayTitle}`,
         relayTo: { target: relayTarget, title: relayTitle, branch: relayBranch, context: relayCtx },
       });
+    } else if (name === "ask_agent") {
+      result = await askColleague(ctx, { question: str(args.question), target: str(args.target), files: listArg(args.files).map(str) });
     } else if (name === "mcp_call") {
       const server = str(args.server);
       const tool = str(args.tool);
@@ -1333,6 +1355,17 @@ const FINAL_STEP_TOOLS = new Set([
 
 export function finalStepSpecs<T extends { name: string }>(specs: T[]): T[] {
   return specs.filter((t) => FINAL_STEP_TOOLS.has(t.name));
+}
+
+/** Risposta a un collega: solo gli strumenti del gruppo Leggere, più done. */
+export function answerStepSpecs<T extends { name: string }>(specs: T[]): T[] {
+  return specs.filter((t) => t.name === "done" || groupOfTool(t.name) === "read");
+}
+
+/** Forma del task per i cicli dei provider: normale, o risposta a un collega (body.answer). */
+export function answerShape<T extends { name: string }>(body: AssignBody, specs: T[]): { specs: T[]; maxSteps: number; answerMode: boolean } {
+  if (!body.answer) return { specs, maxSteps: MAX_STEPS, answerMode: false };
+  return { specs: answerStepSpecs(specs), maxSteps: Math.max(1, body.answer.maxSteps), answerMode: true };
 }
 
 /** Richiesta del turno di chiusura, senza strumenti, quando i passi sono finiti. */

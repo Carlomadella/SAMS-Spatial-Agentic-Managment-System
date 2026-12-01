@@ -2,6 +2,7 @@ import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "./config";
 import { PROGRESS_CAP, PROGRESS_START, PROGRESS_STEP, executeTool, finalizeTask, summaryWithCiNote, summaryWithReadsNote, type ToolContext } from "./agentTools";
+import * as colleagues from "./colleagues";
 import { clearPending, getPending, isMainGate } from "./pendingBuffer";
 import type { WireEvent } from "./types";
 
@@ -617,5 +618,23 @@ describe("finalizeTask — risultato completo alla UI", () => {
     const { ctx, events } = mkCtx({ doneSummary: "", finished: true });
     await finalizeTask(ctx, opts);
     expect(events.some((e) => e.result)).toBe(false);
+  });
+});
+
+describe("executeTool — domanda a un collega", () => {
+  it("mentre risponde a un collega può solo leggere", async () => {
+    const { ctx } = mkCtx({ answerMode: true });
+    const res = await executeTool("gh_write_file", { path: "a.ts", content: "x" }, ctx);
+    expect(res).toMatch(/^ERRORE: mentre rispondi a un collega puoi solo leggere/);
+    expect(ctx.wroteFiles).toBe(false);
+    expect(await executeTool("ask_agent", { question: "q" }, ctx)).toMatch(/puoi solo leggere/);
+  });
+
+  it("ask_agent passa la domanda ad askColleague", async () => {
+    const { ctx } = mkCtx();
+    const spy = vi.spyOn(colleagues, "askColleague").mockResolvedValue("Risposta di Sim-Dev:\nok");
+    expect(await executeTool("ask_agent", { question: "q", target: "Sim-Dev", files: '["a.ts"]' }, ctx)).toContain("Risposta di Sim-Dev");
+    expect(spy).toHaveBeenCalledWith(ctx, { question: "q", target: "Sim-Dev", files: ["a.ts"] });
+    spy.mockRestore();
   });
 });
