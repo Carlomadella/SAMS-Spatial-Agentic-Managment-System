@@ -1,6 +1,6 @@
 /**
- * Provider-neutral agent tooling shared by the Gemini (agent.ts) and Groq
- * (groq.ts) loops. Both providers expose the same tool set and execute calls
+ * Provider-neutral agent tooling shared by the Gemini (agent.ts), OpenRouter
+ * (openrouter.ts) and OpenAI (openai.ts) loops. Both providers expose the same tool set and execute calls
  * identically; only the model-call primitive and the transcript shape differ.
  * This module owns the single source of truth for: tool specs, the per-provider
  * spec adapters, the tool dispatcher (executeTool) and the post-loop finalize.
@@ -513,7 +513,7 @@ export function toGeminiDecls(specs: ToolSpec[]) {
   return specs.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.schema }));
 }
 
-/** Adapter: provider-neutral specs → Groq/OpenAI tool[]. */
+/** Adapter: provider-neutral specs → tool[] in formato OpenAI (OpenRouter, OpenAI). */
 export function toGroqTools(specs: ToolSpec[]) {
   return specs.map((t) => ({
     type: "function" as const,
@@ -1378,7 +1378,7 @@ export function taskOutcome(ctx: Pick<ToolContext, "wroteFiles" | "notionWrote" 
 /**
  * Shared post-loop wrap-up: emit the summary, either pause for approval (when
  * files were staged) or emit the final status, open a PR if files were pushed,
- * and append the Notion task-log. `prProviderLabel` distinguishes Gemini/Groq
+ * and append the Notion task-log. `prProviderLabel` distinguishes the provider
  * in the PR body.
  */
 export async function finalizeTask(

@@ -45,9 +45,6 @@ import { UsersAdmin } from "../site/components/UsersAdmin";
 const MODELS: Record<Provider, string[]> = {
   gemini: ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro"],
   claude: ["claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5"],
-  // I modelli Llama non sono più nel piano gratuito di Groq dal 16/08/2026; questi sono i
-  // sostituti indicati da Groq e usano gli strumenti (console.groq.com/docs/deprecations).
-  groq: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
   // Modelli ":free" con supporto ai tool. Il catalogo gratuito di OpenRouter ruota:
   // se uno sparisce, cambialo qui o metti un altro id ":free" tool-capable.
   // Verificati il 2026-11-10 con una vera chiamata a tool (i tre di prima — Llama 3.3,
@@ -64,7 +61,6 @@ const MODELS: Record<Provider, string[]> = {
 
 const PROVIDER_LABEL: Record<Provider, string> = {
   gemini: "Gemini",
-  groq: "Groq",
   openrouter: "OpenRouter",
   openai: "ChatGPT",
   claude: "Claude",
@@ -78,7 +74,7 @@ const ENV_FIELDS = [
 ] as const;
 const ENV_VAR = { dev: "SAMS_BRANCH_DEV", staging: "SAMS_BRANCH_STAGING", prod: "SAMS_BRANCH_PROD" } as const;
 
-const SECRET_UI_FIELDS = ["geminiApiKey", "anthropicApiKey", "groqApiKey", "openrouterApiKey", "openaiApiKey", "githubToken", "notionToken"];
+const SECRET_UI_FIELDS = ["geminiApiKey", "anthropicApiKey", "openrouterApiKey", "openaiApiKey", "githubToken", "notionToken"];
 
 /**
  * Le categorie della finestra. Le prime quattro le vede chiunque entri; le altre
@@ -157,7 +153,6 @@ export function SettingsModal() {
   const [provider, setProvider] = useState<Provider>("gemini");
   const [geminiApiKey, setGeminiKey] = useState("");
   const [anthropicApiKey, setAnthropicKey] = useState("");
-  const [groqApiKey, setGroqKey] = useState("");
   const [openrouterApiKey, setOpenrouterKey] = useState("");
   const [openaiApiKey, setOpenaiKey] = useState("");
   const [githubToken, setGithubToken] = useState("");
@@ -268,7 +263,6 @@ export function SettingsModal() {
       }
       if (provider === "gemini" && geminiApiKey.trim()) patch.geminiApiKey = geminiApiKey.trim();
       if (provider === "claude" && anthropicApiKey.trim()) patch.anthropicApiKey = anthropicApiKey.trim();
-      if (provider === "groq" && groqApiKey.trim()) patch.groqApiKey = groqApiKey.trim();
       if (provider === "openrouter" && openrouterApiKey.trim()) patch.openrouterApiKey = openrouterApiKey.trim();
       if (provider === "openai" && openaiApiKey.trim()) patch.openaiApiKey = openaiApiKey.trim();
       if (githubToken.trim()) patch.githubToken = githubToken.trim();
@@ -281,7 +275,6 @@ export function SettingsModal() {
       applyRuntimeStatus(st);
       setGeminiKey("");
       setAnthropicKey("");
-      setGroqKey("");
       setOpenrouterKey("");
       setOpenaiKey("");
       setGithubToken("");
@@ -322,13 +315,11 @@ export function SettingsModal() {
   const keyChip =
     provider === "gemini"
       ? { ok: !!status?.hasGeminiKey, label: "Chiave Gemini" }
-      : provider === "groq"
-        ? { ok: !!status?.hasGroqKey, label: "Chiave Groq" }
-        : provider === "openrouter"
-          ? { ok: !!status?.hasOpenrouterKey, label: "Chiave OpenRouter" }
-          : provider === "openai"
-            ? { ok: !!status?.hasOpenaiKey, label: "Chiave OpenAI" }
-            : { ok: !!status?.hasAnthropicKey, label: "Chiave Anthropic" };
+      : provider === "openrouter"
+        ? { ok: !!status?.hasOpenrouterKey, label: "Chiave OpenRouter" }
+        : provider === "openai"
+          ? { ok: !!status?.hasOpenaiKey, label: "Chiave OpenAI" }
+          : { ok: !!status?.hasAnthropicKey, label: "Chiave Anthropic" };
 
   const ephemeralNote = ephemeral && (
     <p role="note" className="rounded-md border border-line bg-ink-800 px-3 py-2 text-[11px] leading-relaxed text-mut">
@@ -383,7 +374,6 @@ export function SettingsModal() {
                 className="settings-input"
               >
                 <option value="gemini" className="bg-ink-800">Gemini — Google (piano gratuito)</option>
-                <option value="groq" className="bg-ink-800">Groq — GPT-OSS 120B (piano gratuito)</option>
                 <option value="openrouter" className="bg-ink-800">OpenRouter — modelli :free (piano gratuito)</option>
                 <option value="openai" className="bg-ink-800">ChatGPT — OpenAI (a pagamento)</option>
                 <option value="claude" className="bg-ink-800">Claude — Anthropic (a pagamento)</option>
@@ -398,17 +388,6 @@ export function SettingsModal() {
                   onChange={(e) => setGeminiKey(e.target.value)}
                   disabled={envLocked.has("geminiApiKey")}
                   placeholder={envLocked.has("geminiApiKey") ? lockedPh(!!status?.hasGeminiKey, "GEMINI_API_KEY") : status?.hasGeminiKey ? "•••••••• (impostata — lascia vuoto per tenerla)" : "AIza…  (aistudio.google.com)"}
-                  className="settings-input"
-                />
-              </Field>
-            ) : provider === "groq" ? (
-              <Field label="Groq API key" icon={KeyRound} locked={envLocked.has("groqApiKey")}>
-                <input
-                  type="password"
-                  value={groqApiKey}
-                  onChange={(e) => setGroqKey(e.target.value)}
-                  disabled={envLocked.has("groqApiKey")}
-                  placeholder={envLocked.has("groqApiKey") ? lockedPh(!!status?.hasGroqKey, "GROQ_API_KEY") : status?.hasGroqKey ? "•••••••• (impostata — lascia vuoto per tenerla)" : "gsk_…  (console.groq.com)"}
                   className="settings-input"
                 />
               </Field>

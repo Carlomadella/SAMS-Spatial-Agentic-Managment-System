@@ -8,6 +8,8 @@ describe("friendlyError", () => {
     expect(out.message).toMatch(/quot[ae] gratuit[ae].*finit/i);
     expect(out.message).toMatch(/⚙/);
     expect(out.detail).toBe(raw);
+    // Groq tolto da SAMS il 01/12: non va più suggerito come riserva.
+    expect(out.message).not.toMatch(/groq/i);
   });
 
   it("429 di Gemini in JSON grezzo → quota", () => {
@@ -17,7 +19,7 @@ describe("friendlyError", () => {
   });
 
   it("429 senza parola quota → provider occupato", () => {
-    expect(friendlyError("Groq 429: Too Many Requests").message).toMatch(/occupato/i);
+    expect(friendlyError("OpenAI 429: Too Many Requests").message).toMatch(/occupato/i);
   });
 
   it("chiave rifiutata (401/403 del provider)", () => {

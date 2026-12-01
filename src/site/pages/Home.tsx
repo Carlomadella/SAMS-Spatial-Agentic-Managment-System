@@ -13,7 +13,7 @@ const FEATURES = [
   { icon: GitBranch, title: "Collaborazione reale", desc: "Relay, reazioni a catena e playbook: gli agenti si passano il lavoro fino al risultato." },
   { icon: Radio, title: "Mondo condiviso", desc: "Più persone nella stessa stanza in tempo reale, con presenza, cursori e simulazione condivisa." },
   { icon: Wallet, title: "Economia e obiettivi", desc: "Monete, livelli e traguardi trasformano il lavoro degli agenti in progressione." },
-  { icon: Sparkles, title: "Provider AI flessibile", desc: "Multi-provider: OpenRouter (modelli gratuiti e a pagamento), oltre a Gemini, Anthropic e Groq." },
+  { icon: Sparkles, title: "Provider AI flessibile", desc: "Multi-provider: OpenRouter (modelli gratuiti e a pagamento), oltre a Gemini, Anthropic e ChatGPT (OpenAI)." },
 ];
 
 export function Home() {
@@ -93,7 +93,7 @@ export function Home() {
               €0<span className="text-lg font-normal text-slate-500">/per ora</span>
             </p>
             <ul className="mx-auto mt-6 flex max-w-xs flex-col gap-2 text-left text-sm text-slate-300">
-              {["Stanza 3D e simulazione completa", "Mondo condiviso in tempo reale", "Multi-provider (OpenRouter, Gemini, Anthropic, Groq)", "Task, playbook e collaborazione"].map((t) => (
+              {["Stanza 3D e simulazione completa", "Mondo condiviso in tempo reale", "Multi-provider (OpenRouter, Gemini, Anthropic, ChatGPT)", "Task, playbook e collaborazione"].map((t) => (
                 <li key={t} className="flex items-start gap-2">
                   <span className="mt-0.5 text-brand">✓</span>
                   {t}
