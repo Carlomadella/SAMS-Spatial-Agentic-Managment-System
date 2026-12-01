@@ -119,9 +119,25 @@ scritto **più di recente** uno dei file indicati. Nessuno → `ERRORE` che chie
 
 ### Limite (D4 = 3)
 
-Al massimo **3 domande con risposta per task** (contatore nel `ToolContext`). La quarta
-riceve «hai già fatto 3 domande in questo task: continua da solo». Le domande finite in
-«occupato» non contano.
+Al massimo **3 domande per task** (contatore nel `ToolContext`). La quarta riceve «hai già
+fatto 3 domande in questo task: continua da solo». **Conta ogni domanda vera**, anche se
+finisce in «occupato» o in errore (revisione del 01/12: altrimenti il modello potrebbe
+aspettare 5 minuti a ogni passo).
+
+### Dopo la revisione del 01/12
+
+- **Tempo massimo della risposta: 5 minuti.** Le richieste di permesso del collega (es.
+  Leggere su «Chiedi prima») possono durare 30 minuti: passato il tempo chi chiede riparte
+  («non ha risposto entro 5 minuti»), il collega viene fermato e resta occupato finché il suo
+  ciclo non si ferma davvero.
+- **Annullamento**: se viene annullato chi chiede, si ferma subito anche il collega; se viene
+  fermato il collega, chi chiede riceve un errore e continua (non viene annullato).
+- **Stato del collega**: dopo la risposta torna quello di prima (es. in attesa di
+  approvazione), non sempre «inattivo».
+- **Domande incrociate**: se A aspetta B e B chiede ad A, B riceve subito «ti sta già facendo
+  una domanda» invece di aspettare 5 minuti.
+- Limite noto: il collega legge il branch di chi chiede; le scritture di chi chiede ancora in
+  attesa di approvazione non ci sono ancora.
 
 ### Cosa si vede
 

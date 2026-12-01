@@ -53,7 +53,7 @@ import { emptyGarden, water } from "./garden/model";
 import { getStore } from "./garden/store";
 import type { AssignBody, PendingFile, WireEvent } from "./types";
 import { askColleague } from "./colleagues";
-import { throwIfCancelled } from "./taskRuns";
+import { TaskCancelledError, throwIfCancelled } from "./taskRuns";
 import { noteToolStep } from "./checkpointLive";
 import { askPermission, currentMode, describeCall, groupLabel, groupOfTool, newRequestId, type Permissions } from "./permissions";
 import { currentScope, outsideScope, type WriteScope } from "./writeScope";
@@ -1309,6 +1309,8 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       result = `strumento sconosciuto: ${name}`;
     }
   } catch (err) {
+    // Task annullato (anche mentre aspetta un collega, ask_agent): arriva fino al ciclo.
+    if (err instanceof TaskCancelledError) throw err;
     const scopeMissing = err instanceof HttpError && err.message === WORKFLOW_SCOPE_HINT;
     const msg = scopeMissing ? WORKFLOW_SCOPE_HINT : (notFoundMessage(name, args, ctx, err) ?? (err as Error).message);
     result = `ERRORE: ${msg}`;

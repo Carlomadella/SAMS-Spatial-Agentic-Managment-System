@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "./config";
 import { PROGRESS_CAP, PROGRESS_START, PROGRESS_STEP, executeTool, finalizeTask, summaryWithCiNote, summaryWithReadsNote, type ToolContext } from "./agentTools";
 import * as colleagues from "./colleagues";
+import { TaskCancelledError } from "./taskRuns";
 import { clearPending, getPending, isMainGate } from "./pendingBuffer";
 import type { WireEvent } from "./types";
 
@@ -622,6 +623,13 @@ describe("finalizeTask — risultato completo alla UI", () => {
 });
 
 describe("executeTool — domanda a un collega", () => {
+  it("l'annullamento di chi chiede arriva fino al ciclo, non diventa un ERRORE per il modello", async () => {
+    const { ctx } = mkCtx();
+    const spy = vi.spyOn(colleagues, "askColleague").mockRejectedValue(new TaskCancelledError("Carlo"));
+    await expect(executeTool("ask_agent", { question: "q" }, ctx)).rejects.toBeInstanceOf(TaskCancelledError);
+    spy.mockRestore();
+  });
+
   it("mentre risponde a un collega può solo leggere", async () => {
     const { ctx } = mkCtx({ answerMode: true });
     const res = await executeTool("gh_write_file", { path: "a.ts", content: "x" }, ctx);

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { openDb } from "./db";
 import { createTask, insertEvent } from "./tasks";
 import type { WorldAgentSnapshot } from "./worldState";
-import { ANSWER_STEPS, askColleague, filesOfWriteMessage, findWriter, MAX_QUESTIONS, resolveColleague, setAnswerRunner, squadKey, squadMates, WAIT_MS, writerSummaries } from "./colleagues";
+import { ANSWER_STEPS, ANSWER_TIMEOUT_MS, askColleague, filesOfWriteMessage, findWriter, MAX_QUESTIONS, resolveColleague, setAnswerRunner, squadKey, squadMates, WAIT_MS, writerSummaries } from "./colleagues";
 import type { ToolContext } from "./agentTools";
 import { beginRun, currentRun, endRun, requestCancel, resetRuns, TaskCancelledError } from "./taskRuns";
 import type { AssignBody, WireEvent } from "./types";
@@ -146,7 +146,7 @@ describe("colleghi — la domanda (askColleague)", () => {
     expect(seen).toHaveLength(0);
   });
 
-  it("collega occupato oltre 5 minuti: «occupato», non conta e non lo disturba", async () => {
+  it("collega occupato oltre 5 minuti: «occupato», conta e non lo disturba", async () => {
     const seen: AssignBody[] = [];
     setAnswerRunner(answering("x", seen));
     beginRun("dev", "il suo task");
@@ -155,7 +155,8 @@ describe("colleghi — la domanda (askColleague)", () => {
     const out = await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps({ now: () => t, sleep: async (ms) => { t += ms; } }));
     expect(out).toMatch(/Sim-Dev è occupato/);
     expect(t).toBeGreaterThanOrEqual(WAIT_MS);
-    expect(ctx.questionsAsked ?? 0).toBe(0);
+    // Revisione 01/12: anche un'attesa a vuoto conta, o il modello ripete 5 minuti a ogni passo.
+    expect(ctx.questionsAsked).toBe(1);
     expect(seen).toHaveLength(0);
   });
 
@@ -166,7 +167,7 @@ describe("colleghi — la domanda (askColleague)", () => {
     const { ctx } = asker();
     const out = await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps({ sleep: async () => { if (++giri === 2) endRun("dev"); } }));
     expect(out).toMatch(/eccomi/);
-    expect(giri).toBe(2);
+    expect(giri).toBeGreaterThanOrEqual(2); // poi sleep serve anche a seguire la risposta
   });
 
   it("chi chiede viene annullato mentre aspetta: si ferma tutto", async () => {
@@ -209,5 +210,63 @@ describe("colleghi — la domanda (askColleague)", () => {
     setAnswerRunner(answering("x"));
     const { ctx } = asker();
     expect(await askColleague(ctx, { question: "  ", target: "Sim-Dev" }, await deps())).toMatch(/^ERRORE/);
+  });
+
+  // --- revisione del 01/12 ---
+
+  it("il collega annullato mentre risponde non annulla chi chiede", async () => {
+    setAnswerRunner(async () => { throw new TaskCancelledError("Carlo"); });
+    beginRun("coll", "T");
+    const { ctx } = asker();
+    expect(await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps())).toMatch(/^ERRORE: Sim-Dev è stato fermato/);
+    expect(currentRun("dev")).toBeNull();
+  });
+
+  it("risposta oltre il tempo massimo: chi chiede riparte, il collega viene fermato", async () => {
+    let release = () => {};
+    setAnswerRunner((body) => new Promise<void>((resolve) => { release = () => { body.answer?.onAnswer("tardi"); resolve(); }; }));
+    let t = 0;
+    const { ctx } = asker();
+    const out = await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps({ now: () => t, sleep: async (ms) => { t += ms; } }));
+    expect(out).toMatch(/Sim-Dev non ha risposto entro/);
+    expect(t).toBeGreaterThanOrEqual(ANSWER_TIMEOUT_MS);
+    expect(currentRun("dev")).not.toBeNull(); // occupato finché il suo ciclo non si ferma davvero
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(currentRun("dev")).toBeNull();
+  });
+
+  it("chi chiede annullato mentre il collega risponde: si ferma subito, collega fermato", async () => {
+    setAnswerRunner(() => new Promise<void>(() => {})); // non finisce mai da solo
+    beginRun("coll", "T");
+    const { ctx } = asker();
+    const p = askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps({ sleep: async () => { requestCancel("coll", "Carlo"); } }));
+    await expect(p).rejects.toBeInstanceOf(TaskCancelledError);
+  });
+
+  it("dopo la risposta il collega torna allo stato di prima, non sempre «inattivo»", async () => {
+    const shown: WireEvent[] = [];
+    setAnswerRunner(answering("ok"), (e) => shown.push(e));
+    const agents = team.map((a) => (a.id === "dev" ? { ...a, status: "awaiting_approval", progress: 70 } : a));
+    const { ctx } = asker();
+    await askColleague(ctx, { question: "q", target: "Sim-Dev" }, { ...(await deps()), agents });
+    const last = shown.filter((e) => e.agentId === "dev").at(-1)!;
+    expect(last).toMatchObject({ status: "awaiting_approval", progress: 70 });
+  });
+
+  it("due agenti che si chiedono a vicenda: il secondo non aspetta 5 minuti", async () => {
+    setAnswerRunner(answering("x"));
+    beginRun("coll", "T");
+    beginRun("dev", "il suo task");
+    let giri = 0;
+    const { ctx } = asker();
+    // Sim-Collaudatore aspetta Sim-Dev; intanto Sim-Dev chiede a Sim-Collaudatore.
+    const first = askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps({ sleep: async () => { giri++; await new Promise((r) => setTimeout(r, 0)); } }));
+    await new Promise((r) => setTimeout(r, 0));
+    const dev = asker({ agentId: "dev", agentName: "Sim-Dev" }).ctx;
+    expect(await askColleague(dev, { question: "q2", target: "Sim-Collaudatore" }, await deps())).toMatch(/ti sta già facendo una domanda/);
+    endRun("dev");
+    await first;
+    expect(giri).toBeGreaterThan(0);
   });
 });

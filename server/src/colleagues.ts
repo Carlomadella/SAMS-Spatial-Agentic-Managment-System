@@ -6,7 +6,8 @@
 import type { ToolContext } from "./agentTools";
 import { db as defaultDb, loadWorldAgents } from "./db";
 import type { SqlRunner } from "./sql";
-import { beginRun, currentRun, endRun, TaskCancelledError, throwIfCancelled } from "./taskRuns";
+import { cancelPermission } from "./permissions";
+import { beginRun, currentRun, endRun, requestCancel, TaskCancelledError, throwIfCancelled } from "./taskRuns";
 import type { AssignBody, WireEvent } from "./types";
 import { agentRequestsToday, getAgentCap } from "./usage";
 import type { WorldAgentSnapshot } from "./worldState";
@@ -193,43 +194,101 @@ export async function askColleague(
     return `${mate.name} ha raggiunto il tetto giornaliero di richieste: oggi non può rispondere. Continua da solo.`;
   }
 
+  // Si chiedono a vicenda: chi arriva secondo non aspetta i 5 minuti (revisione 01/12).
+  if (waitingOn.get(mate.id) === ctx.agentId) {
+    return `${mate.name} ti sta già facendo una domanda e aspetta te: rispondigli con quello che sai nel riassunto, o continua da solo.`;
+  }
+  // Ogni domanda vera conta, anche se finisce a vuoto: altrimenti il modello potrebbe
+  // aspettare 5 minuti a ogni passo (revisione 01/12).
+  ctx.questionsAsked = (ctx.questionsAsked ?? 0) + 1;
   ctx.emit({ agentId: ctx.agentId, agentName: ctx.agentName, level: "INFO", message: `❓ Chiede a ${mate.name}: ${clip(question, 160)}` });
 
-  // Collega occupato (in un task o in un'altra risposta): si aspetta senza consumare passi.
-  const title = clip(`Risponde a ${ctx.agentName}: ${question}`, 200);
-  const deadline = now() + WAIT_MS;
-  while (currentRun(mate.id) || !beginRun(mate.id, title)) {
-    throwIfCancelled(ctx.agentId);
-    if (now() >= deadline) {
-      return `${mate.name} è occupato da più di ${WAIT_MS / 60_000} minuti: riprova più tardi o continua da solo.`;
-    }
-    await sleep(POLL_MS);
-  }
-
-  let text = "";
+  waitingOn.set(ctx.agentId, mate.id);
   try {
-    throwIfCancelled(ctx.agentId);
-    const summaries = await writerSummaries(db, mate.id, files);
-    await run({
+    // Collega occupato (in un task o in un'altra risposta): si aspetta senza consumare passi.
+    const title = clip(`Risponde a ${ctx.agentName}: ${question}`, 200);
+    const deadline = now() + WAIT_MS;
+    while (currentRun(mate.id) || !beginRun(mate.id, title)) {
+      throwIfCancelled(ctx.agentId);
+      if (now() >= deadline) {
+        return `${mate.name} è occupato da più di ${WAIT_MS / 60_000} minuti: riprova più tardi o continua da solo.`;
+      }
+      await sleep(POLL_MS);
+    }
+    return await answerFrom(ctx, mate, { run, title, question, files, db, now, sleep });
+  } finally {
+    waitingOn.delete(ctx.agentId);
+  }
+}
+
+/** Chi chiede → il collega che sta aspettando (per non aspettarsi a vicenda). */
+const waitingOn = new Map<string, string>();
+
+/** Tempo massimo della risposta del collega: le sue richieste di permesso possono durare 30 minuti. */
+export const ANSWER_TIMEOUT_MS = 5 * 60_000;
+
+/**
+ * Il collega (già prenotato con beginRun) risponde. Chi chiede aspetta al massimo
+ * ANSWER_TIMEOUT_MS e si accorge subito se il suo task viene annullato: in quei casi il
+ * collega viene fermato e resta occupato finché il suo ciclo non si ferma davvero.
+ */
+async function answerFrom(
+  ctx: ToolContext,
+  mate: WorldAgentSnapshot,
+  o: { run: AnswerRunner; title: string; question: string; files: string[]; db: SqlRunner; now: () => number; sleep: (ms: number) => Promise<void> },
+): Promise<string> {
+  // Lo stato di prima (es. in attesa di approvazione) torna com'era dopo la risposta.
+  const known: ReadonlyArray<NonNullable<WireEvent["status"]>> = ["idle", "working", "review", "blocked", "done", "awaiting_approval"];
+  const status = known.find((k) => k === mate.status) ?? "idle";
+  const prior = { status, progress: mate.progress ?? 0 };
+  let text = "";
+  let settled = false;
+  const done = (async () => {
+    const summaries = await writerSummaries(o.db, mate.id, o.files);
+    await o.run({
       agentId: mate.id,
       agentName: mate.name,
-      title,
+      title: o.title,
       branch: ctx.branch,
       instructions: mate.instructions ?? "",
-      extraContext: answerContext(ctx.agentName, question, ctx.branch, files, summaries),
-      answer: { from: ctx.agentName, question, maxSteps: ANSWER_STEPS, onAnswer: (t) => { text = t; } },
+      extraContext: answerContext(ctx.agentName, o.question, ctx.branch, o.files, summaries),
+      answer: { from: ctx.agentName, question: o.question, maxSteps: ANSWER_STEPS, onAnswer: (t) => { text = t; } },
     });
-  } catch (err) {
-    if (err instanceof TaskCancelledError) throw err;
-    return `ERRORE: ${mate.name} non ha potuto rispondere: ${err instanceof Error ? err.message : String(err)}`;
-  } finally {
+  })().then(
+    () => ({ ok: true as const }),
+    (err: unknown) => ({ ok: false as const, err }),
+  ).finally(() => {
+    settled = true;
     endRun(mate.id);
-    colleagueEmit({ agentId: mate.id, agentName: mate.name, status: "idle", progress: 0, level: "INFO", message: `💬 Ha risposto a ${ctx.agentName}` });
+    colleagueEmit({ agentId: mate.id, agentName: mate.name, status: prior.status, progress: prior.progress, level: "INFO", message: `💬 Ha finito con la domanda di ${ctx.agentName}` });
+  });
+
+  const stopMate = () => {
+    requestCancel(mate.id, ctx.agentName);
+    cancelPermission(mate.id);
+  };
+  const deadline = o.now() + ANSWER_TIMEOUT_MS;
+  while (!settled) {
+    try {
+      throwIfCancelled(ctx.agentId);
+    } catch (err) {
+      stopMate();
+      throw err;
+    }
+    if (o.now() >= deadline) {
+      stopMate();
+      return `${mate.name} non ha risposto entro ${ANSWER_TIMEOUT_MS / 60_000} minuti (forse aspetta un permesso): continua da solo.`;
+    }
+    await Promise.race([done, o.sleep(POLL_MS)]);
   }
 
+  const r = await done;
+  if (!r.ok) {
+    if (r.err instanceof TaskCancelledError) return `ERRORE: ${mate.name} è stato fermato prima di rispondere.`;
+    return `ERRORE: ${mate.name} non ha potuto rispondere: ${r.err instanceof Error ? r.err.message : String(r.err)}`;
+  }
   text = text.trim();
   if (!text) return `${mate.name} non ha dato una risposta. Continua da solo.`;
-  ctx.questionsAsked = (ctx.questionsAsked ?? 0) + 1;
   ctx.emit({ agentId: ctx.agentId, agentName: ctx.agentName, level: "INFO", message: `💬 Risposta di ${mate.name}: ${clip(text, 200)}` });
   return `Risposta di ${mate.name}:${NL}${text}`;
 }
