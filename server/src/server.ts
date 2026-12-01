@@ -5,11 +5,8 @@ import { envLockedChanges, envManagedForUi, envManagedKeys, ephemeralDisk, ephem
 import { activeModel } from "./activeModel";
 import { log } from "./log";
 import { provision } from "./provision";
-import { runTask } from "./sessions";
-import { runGeminiTask } from "./agent";
-import { runGroqTask } from "./groq";
-import { runOpenrouterTask } from "./openrouter";
-import { runOpenaiTask } from "./openai";
+import { answerRunnerFor, stripServerOnly, taskRunnerFor } from "./runners";
+import { setAnswerRunner } from "./colleagues";
 import { addIssueLabel, createBranch, createPullRequest, getRepoTree, githubContext, listIssues, mergePullRequest, pullRequestReview, readFile, commentOnPullRequest, removeIssueLabel, runWithGithub, triggerWorkflow, runWithRepo, writeFilesAtomic, type GithubContext } from "./github";
 import { authorizeUrl, callbackUrl, decryptToken, encryptToken, exchangeCode, fetchLogin, fetchUserRepo, githubOAuthConfig, isValidBranchName, isValidRepoName, listUserRepos, oauthCookie, OAuthStates, readOauthCookie, revokeToken } from "./githubAccounts";
 import { claimIssue, getClaims, getSimLabel, releaseByAgent, releaseIssue, simEnabled, simStatus, startSim, stopSim } from "./simLoop";
@@ -1279,12 +1276,13 @@ const lastAssign = new Map<string, number>();
 const assignQuota = createRateLimiter(15, 60_000); // max 15 assegnazioni / minuto
 
 app.post("/api/assign", requireRole("editor"), async (req: Request, res: Response) => {
-  const body = req.body as AssignBody;
-  if (!body?.agentId || !body?.title) {
+  const raw = req.body as AssignBody | undefined;
+  if (!raw?.agentId || !raw?.title) {
     res.status(400).json({ error: "agentId and title are required" });
     return;
   }
-  delete body.extraContext; // lo prepara solo il server (commenti, ripresa…)
+  // extraContext (commenti, ripresa…) e answer (ask_agent) li prepara solo il server.
+  const body = stripServerOnly(raw);
   if (!isReady()) {
     res.status(503).json({ error: "Runtime non pronto — apri le Impostazioni, salva le chiavi e premi 'Provisiona agenti'." });
     return;
@@ -1432,13 +1430,7 @@ async function launchTask(body: AssignBody, who: Launch, now: number): Promise<{
   // Attribuzione: chi ha avviato il lavoro (nome della vista + ruolo).
   log.info("Task assegnato", { by: who.actor, agent: body.agentName || body.agentId, title: body.title });
 
-  const { provider } = getSettings();
-  const runner =
-    provider === "gemini" ? runGeminiTask
-    : provider === "groq" ? runGroqTask
-    : provider === "openrouter" ? runOpenrouterTask
-    : provider === "openai" ? runOpenaiTask
-    : runTask;
+  const runner = taskRunnerFor(getSettings().provider);
   // A meta-agente task carries a repo override (owner/repo). Run the whole task
   // inside that repo context so every GitHub call targets it instead of the
   // global repository. Invalid overrides are ignored (fall back to global).
@@ -2830,6 +2822,18 @@ try {
   log.error("Database non raggiungibile: il runtime non parte", { backend: dbBackend(), err: String(err) });
   process.exit(1);
 }
+
+// «Domanda a un collega» (01/12): la risposta gira col provider attivo, dentro il task di
+// chi chiede (stesso GitHub, stessa repo); gli eventi del collega vanno a tutte le viste.
+setAnswerRunner(
+  (body) => {
+    const run = answerRunnerFor(getSettings().provider);
+    if (!run) throw new Error("provider senza risposta ai colleghi");
+    return run(body, broadcast);
+  },
+  broadcast,
+  () => answerRunnerFor(getSettings().provider) !== null,
+);
 
 const { port, githubRepo } = getSettings();
 app.listen(port, () => {

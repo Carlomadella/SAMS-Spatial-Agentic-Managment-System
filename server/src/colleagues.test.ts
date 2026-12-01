@@ -188,6 +188,10 @@ describe("colleghi — la domanda (askColleague)", () => {
   it("provider senza modo risposta: non disponibile", async () => {
     const { ctx } = asker();
     expect(await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps())).toMatch(/non disponibile con questo provider/);
+    const seen: AssignBody[] = [];
+    setAnswerRunner(answering("x", seen), undefined, () => false); // provider cambiato in ⚙
+    expect(await askColleague(ctx, { question: "q", target: "Sim-Dev" }, await deps())).toMatch(/non disponibile con questo provider/);
+    expect(seen).toHaveLength(0);
   });
 
   it("tetto giornaliero del collega raggiunto: niente risposta", async () => {

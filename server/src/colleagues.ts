@@ -126,12 +126,15 @@ export type AnswerRunner = (body: AssignBody) => Promise<void>;
 
 let runner: AnswerRunner | null = null;
 let colleagueEmit: (e: WireEvent) => void = () => {};
+let answerAvailable: () => boolean = () => true;
 
-/** null = il provider attivo non sa rispondere (es. Managed Agents). `emit` porta alla UI
- *  gli eventi del collega (non finiscono nella storia del task di chi chiede). */
-export function setAnswerRunner(r: AnswerRunner | null, emit?: (e: WireEvent) => void): void {
+/** null = nessun runner. `emit` porta alla UI gli eventi del collega (non finiscono nella
+ *  storia del task di chi chiede); `available` dice, a ogni domanda, se il provider attivo
+ *  sa rispondere (il provider si cambia da ⚙ mentre il server gira). */
+export function setAnswerRunner(r: AnswerRunner | null, emit?: (e: WireEvent) => void, available?: () => boolean): void {
   runner = r;
   colleagueEmit = emit ?? (() => {});
+  answerAvailable = available ?? (() => true);
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -174,7 +177,7 @@ export async function askColleague(
     return `Hai già fatto ${MAX_QUESTIONS} domande in questo task: continua da solo.`;
   }
   const run = runner;
-  if (!run) return "Chiedere a un collega: non disponibile con questo provider.";
+  if (!run || !answerAvailable()) return "Chiedere a un collega: non disponibile con questo provider.";
 
   const db = deps.db ?? defaultDb();
   const now = deps.now ?? Date.now;
