@@ -31,10 +31,21 @@ afterEach(() => {
 });
 
 describe("permessi — regole", () => {
-  it("default: «Chiedi prima» su tutti i nove gruppi", () => {
+  it("default: «Chiedi prima» su tutti i gruppi tranne «Chiedere ai colleghi»", () => {
     const p = defaultPermissions();
-    expect(Object.keys(p)).toHaveLength(9);
-    expect(Object.values(p).every((m) => m === "ask")).toBe(true);
+    expect(Object.keys(p)).toHaveLength(10);
+    const { colleagues, ...rest } = p;
+    expect(Object.values(rest).every((m) => m === "ask")).toBe(true);
+    // Doc «Agenti che si parlano» 01/12, D3 = b: sempre consentito, ma spegnibile.
+    expect(colleagues).toBe("allow");
+  });
+
+  it("«Chiedere ai colleghi»: consentito anche senza riga salvata, spegnibile", async () => {
+    const db = await openDb(":memory:");
+    expect((await loadPermissions(db, "nuovo")).colleagues).toBe("allow");
+    await setPermission(db, "nuovo", "colleagues", "off", "Carlo");
+    expect((await loadPermissions(db, "nuovo")).colleagues).toBe("off");
+    expect(groupOfTool("ask_agent")).toBe("colleagues");
   });
 
   it("ogni strumento esterno ha un gruppo, quelli interni no", () => {
