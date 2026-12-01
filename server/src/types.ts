@@ -107,4 +107,8 @@ export interface AssignBody {
   /** Contesto aggiunto al primo messaggio del task (commenti delle persone…). Lo scrive
    *  SOLO il server: quello che arriva dal client si butta. */
   extraContext?: string;
+  /** «Domanda a un collega» (01/12): il task è la risposta a una domanda. Solo strumenti di
+   *  lettura, `maxSteps` passi, niente PR; il testo finale va a `onAnswer`. Lo crea SOLO il
+   *  server (ask_agent): quello che arriva dal client si butta. */
+  answer?: { from: string; question: string; maxSteps: number; onAnswer: (text: string) => void };
 }

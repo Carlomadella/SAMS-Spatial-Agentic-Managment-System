@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composeSystem } from "./agent";
+import { composeAnswerSystem, composeSystem } from "./agent";
 
 describe("composeSystem", () => {
   it("il passaggio di lavoro non propone ruoli fissi: si indica il nome dell'agente", () => {
@@ -132,5 +132,20 @@ describe("composeSystem — CI (28/11, D1)", () => {
     const s = composeSystem({ agentName: "a", notionEnabled: false, repoEnabled: true });
     expect(s).toMatch(/\.github\/workflows\/ci\.yml/);
     expect(s).toMatch(/on: push/);
+  });
+});
+
+describe("domanda a un collega nel prompt", () => {
+  it("chi lavora sa che può chiedere ai compagni, solo se lo strumento c'è", () => {
+    expect(composeSystem({ agentName: "a", notionEnabled: false, repoEnabled: true, colleaguesEnabled: true })).toContain("ask_agent");
+    expect(composeSystem({ agentName: "a", notionEnabled: false, repoEnabled: true })).not.toContain("ask_agent");
+  });
+
+  it("chi risponde: prima le sue regole, poi rispondere leggendo, senza scrivere", () => {
+    const s = composeAnswerSystem({ agentName: "Sim-Dev", askerName: "Sim-Collaudatore", instructions: "Solo TypeScript" });
+    expect(s.indexOf("Solo TypeScript")).toBeLessThan(s.indexOf("Rispondi alla domanda di Sim-Collaudatore"));
+    expect(s).toContain("Leggi i file prima di affermare qualcosa");
+    expect(s).toContain("Non puoi scrivere");
+    expect(s).toContain("done");
   });
 });

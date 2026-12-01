@@ -13,7 +13,7 @@ import { db, listMemory } from "./db";
 import {
   concludeWithAnswer,
   GUIDE_LIMIT,
-  MAX_STEPS,
+  answerShape,
   finalStepSpecs,
   CLOSING_PROMPT,
   recordPartial,
@@ -54,6 +54,8 @@ export function composeSystem(o: {
   notionEnabled: boolean;
   repoEnabled: boolean;
   relayEnabled?: boolean;
+  /** ask_agent offerto (gruppo «Chiedere ai colleghi» non spento) */
+  colleaguesEnabled?: boolean;
   instructions?: string;
   guide?: string;
   memories?: string;
@@ -73,6 +75,9 @@ export function composeSystem(o: {
       : `Il repository GitHub non è configurato: non puoi usare strumenti gh_*. `) +
     (o.relayEnabled
       ? `Se un altro agente deve continuare il lavoro (per esempio rivedere il codice o scrivere i test), usa relay_task indicando il nome dell'agente (o il ruolo che gli ha dato l'utente), poi chiama done. `
+      : ``) +
+    (o.colleaguesEnabled
+      ? `Se sei bloccato su file scritti da un compagno di Squadra, puoi chiedergli con ask_agent (massimo 3 domande). `
       : ``) +
     `Usa solo lo strumento pertinente al task (un task "su Notion" usa notion_write, non gli strumenti gh_*). ` +
     `Se non hai lo strumento adatto, spiega il problema e chiama done. Quando hai finito chiama done con un breve riassunto. Non chiedere conferme.`;
@@ -101,6 +106,24 @@ export function composeSystem(o: {
         `Nel riassunto scrivi una riga «Regole rispettate: sì» oppure «Regole rispettate: no» con il motivo.`,
     );
   }
+  return parts.join("\n\n");
+}
+
+/**
+ * Prompt di chi risponde a un collega (01/12): le sue regole in cima, come composeSystem,
+ * poi il compito ridotto: leggere e rispondere, senza scrivere niente.
+ */
+export function composeAnswerSystem(o: { agentName: string; askerName: string; instructions?: string }): string {
+  const parts: string[] = [];
+  const userInstr = o.instructions?.trim();
+  if (userInstr) {
+    parts.push(`REGOLE DI QUESTO AGENTE (Istruzioni specifiche per questo agente, decise dall'utente: hanno la priorità su tutto il resto):\n${userInstr}`);
+  }
+  parts.push(
+    `Sei "${o.agentName}", un agente operativo. Rispondi alla domanda di ${o.askerName}, un compagno della tua Squadra, in italiano. ` +
+      `Leggi i file prima di affermare qualcosa: non rispondere a memoria. Non puoi scrivere né modificare nulla. ` +
+      `Quando hai la risposta chiama done con la risposta completa (cosa non va, dove, e come correggerlo).`,
+  );
   return parts.join("\n\n");
 }
 
@@ -134,7 +157,10 @@ export async function runGeminiTask(body: AssignBody, emit: (e: WireEvent) => vo
   // Permessi (idea 2): i gruppi spenti non vengono nemmeno offerti all'agente.
   const perms = await permissionsForTask(agentId);
   const writeScope = await writeScopeForTask(agentId);
-  const specs = filterOffTools(buildToolSpecs(s, { repoEnabled, notionEnabled, mcpEnabled }), perms);
+  // Risposta a un collega (01/12): solo lettura e pochi passi, niente PR alla fine.
+  const shape = answerShape(body, filterOffTools(buildToolSpecs(s, { repoEnabled, notionEnabled, mcpEnabled }), perms));
+  const specs = shape.specs;
+  const maxSteps = shape.maxSteps;
   const decls = toGeminiDecls(specs) as FunctionDeclaration[];
   // ultimo passo: solo gli strumenti che lasciano un risultato o chiudono il task
   const finalDecls = toGeminiDecls(finalStepSpecs(specs)) as FunctionDeclaration[];
@@ -154,27 +180,29 @@ export async function runGeminiTask(body: AssignBody, emit: (e: WireEvent) => vo
     : "";
   if (savedMemories.length) emit({ agentId, agentName, level: "INFO", message: `Memoria: ${savedMemories.length} voci caricate` });
 
-  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide, memories, writeScope });
+  const system = body.answer
+    ? composeAnswerSystem({ agentName, askerName: body.answer.from, instructions })
+    : composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide, memories, writeScope, colleaguesEnabled: groupOffered(perms, "colleagues") });
 
   const ctx: ToolContext = {
     s, agentId, agentName, title, branch, requireApproval, emit,
     wroteFiles: false, notionWrote: false, branchReady: false,
-    doneSummary: "", finished: false, progress: PROGRESS_START, stagedFiles: [], perms, writeScope,
+    doneSummary: "", finished: false, progress: PROGRESS_START, stagedFiles: [], perms, writeScope, answerMode: shape.answerMode,
   };
   let totalTokens = 0;
 
   const contents: Content[] = [{ role: "user", parts: [{ text: firstUserMessage(title, body.extraContext) }] }];
 
   let truncated = true; // cleared on a natural stop (done / no more tool calls)
-  for (let step = 0; step < MAX_STEPS; step++) {
+  for (let step = 0; step < maxSteps; step++) {
     // turni rimasti dopo questo: agli ultimi i risultati degli strumenti avvisano di concludere
-    ctx.stepsLeft = MAX_STEPS - step - 1;
+    ctx.stepsLeft = maxSteps - step - 1;
     let thinking = "";
     const resp = await generateWithRetryStream(
       {
         model: geminiModel(),
         contents,
-        config: { systemInstruction: system, tools: [{ functionDeclarations: step === MAX_STEPS - 1 ? finalDecls : decls }], temperature: 0.4 },
+        config: { systemInstruction: system, tools: [{ functionDeclarations: step === maxSteps - 1 ? finalDecls : decls }], temperature: 0.4 },
       },
       (chunk) => { thinking += chunk; },
       (n, waitMs) =>
@@ -212,7 +240,7 @@ export async function runGeminiTask(body: AssignBody, emit: (e: WireEvent) => vo
   }
 
   if (truncated) {
-    emit({ agentId, agentName, level: "WARN", message: `Task interrotto: raggiunto il limite di ${MAX_STEPS} passi senza chiamare done` });
+    emit({ agentId, agentName, level: "WARN", message: `Task interrotto: raggiunto il limite di ${maxSteps} passi senza chiamare done` });
     // turno di chiusura senza strumenti: il testo diventa il risultato parziale del task
     contents.push({ role: "user", parts: [{ text: CLOSING_PROMPT }] });
     try {
@@ -229,5 +257,9 @@ export async function runGeminiTask(body: AssignBody, emit: (e: WireEvent) => vo
     }
   }
 
+  if (body.answer) {
+    body.answer.onAnswer(ctx.doneSummary);
+    return;
+  }
   await finalizeTask(ctx, { totalTokens, repoEnabled, notionEnabled, prProviderLabel: "Gemini" });
 }
