@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { agentOfComment, otherAgentsCommentsPrompt, signAgentComment } from "./github";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./config", () => ({
+  getSettings: () => ({ githubRepo: "o/r", githubToken: "t", baseBranch: "main" }),
+}));
+
+const { agentCommentsForBranch, agentOfComment, otherAgentsCommentsPrompt, signAgentComment } = await import("./github");
 
 // Doc «Agenti che si parlano» 01/12: gli agenti leggono sempre i commenti degli altri agenti;
 // su GitHub scrivono tutti con lo stesso account, quindi SAMS firma i loro commenti.
@@ -45,5 +50,33 @@ describe("commenti degli altri agenti nel primo messaggio", () => {
     expect((out.match(/— Sim-Dev/g) ?? []).length).toBeLessThanOrEqual(10);
     expect(out).toContain("n14");
     expect(otherAgentsCommentsPrompt(3, [], "x")).toBe("");
+  });
+});
+
+describe("agentCommentsForBranch (all'avvio del task)", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  const signed = { user: { login: "MadKid8" }, author_association: "COLLABORATOR", created_at: "2026-11-24T10:00:00Z", body: signAgentComment("usa Number(id)", "Sim-Dev") };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("trova la PR aperta del branch e riassume i commenti degli altri agenti", async () => {
+    const f = vi.fn(async (url: string) => {
+      if (url.includes("/pulls?state=open&head=")) return json(200, [{ number: 3 }]);
+      if (url.includes("/issues/3/comments")) return json(200, [signed]);
+      return json(200, []);
+    });
+    vi.stubGlobal("fetch", f);
+    const out = await agentCommentsForBranch("sams/pr3", "Sim-Collaudatore");
+    expect(out).toContain("Commenti degli altri agenti sulla PR #3");
+    expect(out).toContain("usa Number(id)");
+    expect(String(f.mock.calls[0]![0])).toContain(encodeURIComponent("o:sams/pr3"));
+  });
+
+  it("senza PR aperta, senza branch o con GitHub in errore: niente, e il task parte", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, [])));
+    expect(await agentCommentsForBranch("sams/pr3", "x")).toBe("");
+    expect(await agentCommentsForBranch("", "x")).toBe("");
+    vi.stubGlobal("fetch", vi.fn(async () => json(500, { message: "boom" })));
+    expect(await agentCommentsForBranch("sams/pr3", "x")).toBe("");
   });
 });

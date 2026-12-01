@@ -10,7 +10,7 @@ import { runGeminiTask } from "./agent";
 import { runGroqTask } from "./groq";
 import { runOpenrouterTask } from "./openrouter";
 import { runOpenaiTask } from "./openai";
-import { addIssueLabel, createBranch, createPullRequest, getRepoTree, githubContext, listIssues, mergePullRequest, pullRequestReview, readFile, commentOnPullRequest, removeIssueLabel, runWithGithub, triggerWorkflow, runWithRepo, writeFilesAtomic, type GithubContext } from "./github";
+import { addIssueLabel, agentCommentsForBranch, createBranch, createPullRequest, getRepoTree, githubContext, listIssues, mergePullRequest, pullRequestReview, readFile, commentOnPullRequest, removeIssueLabel, runWithGithub, triggerWorkflow, runWithRepo, writeFilesAtomic, type GithubContext } from "./github";
 import { authorizeUrl, callbackUrl, decryptToken, encryptToken, exchangeCode, fetchLogin, fetchUserRepo, githubOAuthConfig, isValidBranchName, isValidRepoName, listUserRepos, oauthCookie, OAuthStates, readOauthCookie, revokeToken } from "./githubAccounts";
 import { claimIssue, getClaims, getSimLabel, releaseByAgent, releaseIssue, simEnabled, simStatus, startSim, stopSim } from "./simLoop";
 import { HttpError } from "./http";
@@ -1449,7 +1449,13 @@ async function launchTask(body: AssignBody, who: Launch, now: number): Promise<{
   const envBranch = repo ? null : envBaseBranch(body.environment, getSettings());
   // Tutto quello che l'agente manda alla UI finisce anche nella storia del task.
   const emit = recorder ? recorder.wrap(broadcast) : broadcast;
-  const run = () => runner(body, emit);
+  // Commenti tra agenti (01/12): il task legge sempre quello che gli altri agenti hanno scritto
+  // sulla PR del suo branch. Gira dentro il GitHub del task; un errore non lo ferma.
+  const run = async () => {
+    const others = await agentCommentsForBranch(body.branch ?? "", body.agentName || body.agentId);
+    if (others) body.extraContext = [body.extraContext, others].filter((x) => x && x.trim()).join("\n\n");
+    return runner(body, emit);
+  };
   const start = () => (envBranch ? runWithGithub({ baseBranch: envBranch }, run) : run());
   const inRepo = () => (repo ? runWithRepo(repo, start) : start());
   // Tutto il task sa chi l'ha avviato: il lavoro messo in attesa se lo porta dietro.

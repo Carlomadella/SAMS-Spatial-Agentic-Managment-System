@@ -483,6 +483,34 @@ export function otherAgentsCommentsPrompt(prNumber: number, comments: PrComment[
   return [head, ...blocks].join("\n");
 }
 
+/**
+ * All'avvio di un task: i commenti degli altri agenti sulla PR aperta del suo branch, pronti
+ * per il primo messaggio. "" se non c'è PR, non ci sono commenti o GitHub non risponde:
+ * leggere i commenti non deve mai fermare il task.
+ */
+export async function agentCommentsForBranch(branch: string, selfName: string): Promise<string> {
+  if (!branch.trim()) return "";
+  try {
+    const owner = currentRepo().split("/")[0]!;
+    const open = (await gh(`/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`)) as Array<{ number: number }>;
+    const pr = open[0]?.number;
+    if (!pr) return "";
+    const [issueComments, reviews, lineComments] = (await Promise.all([
+      gh(`/issues/${pr}/comments?per_page=100`),
+      gh(`/pulls/${pr}/reviews?per_page=100`),
+      gh(`/pulls/${pr}/comments?per_page=100`),
+    ])) as [PrComment[], Array<PrComment & { submitted_at?: string }>, PrComment[]];
+    const all: PrComment[] = [
+      ...(issueComments ?? []),
+      ...(reviews ?? []).map((r) => ({ ...r, created_at: r.submitted_at ?? r.created_at })),
+      ...(lineComments ?? []),
+    ];
+    return otherAgentsCommentsPrompt(pr, all, selfName);
+  } catch {
+    return "";
+  }
+}
+
 /** Testo massimo delle righe cambiate in gh_read_pr, in tutto e per file (doc 28/11, D2.4). */
 export const PR_DIFF_BUDGET = 12000;
 const PR_DIFF_FILE_MAX = 4000;

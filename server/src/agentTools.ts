@@ -27,6 +27,7 @@ import {
   downloadTarball,
   listIssuesForAgent,
   commentOnIssue,
+  signAgentComment,
   readIssueForAgent,
   listPullRequests,
   pullRequestStatus,
@@ -1093,7 +1094,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
     } else if (name === "gh_comment_pr") {
       const prNum = Number(args.pr_number);
       if (!Number.isInteger(prNum) || prNum <= 0) return "ERRORE: pr_number non valido";
-      const comment = await commentOnPullRequest(prNum, str(args.body));
+      const comment = await commentOnPullRequest(prNum, signAgentComment(str(args.body), agentName));
       result = `Commento pubblicato: ${comment.html_url}`;
       emit({ agentId, agentName, progress, level: "SUCCESS", message: `Commento su PR #${prNum}` });
     } else if (name === "gh_read_issue") {
@@ -1106,7 +1107,7 @@ export async function executeTool(name: string, args: Record<string, unknown>, c
       if (!Number.isInteger(num) || num <= 0) return "ERRORE: issue_number non valido";
       const body = str(args.body);
       if (!body.trim()) return "ERRORE: il commento è vuoto";
-      const comment = await commentOnIssue(num, body);
+      const comment = await commentOnIssue(num, signAgentComment(body, agentName));
       result = `Commento pubblicato: ${comment.html_url}`;
       emit({ agentId, agentName, progress, level: "SUCCESS", message: `Commento su issue #${num}` });
     } else if (name === "gh_pr_status") {
