@@ -47,7 +47,8 @@ const SPECS: Record<ProviderId, { label: string; url: string; model: string; key
     model: "gemini-2.5-flash",
     key: (s) => s.geminiApiKey,
   },
-  groq: { label: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile", key: (s) => s.groqApiKey },
+  // Stesso default di groq.ts (llama-3.3-70b-versatile non è più gratuito dal 16/08/2026).
+  groq: { label: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-120b", key: (s) => s.groqApiKey },
   openai: { label: "OpenAI", url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini", key: (s) => s.openaiApiKey },
 };
 

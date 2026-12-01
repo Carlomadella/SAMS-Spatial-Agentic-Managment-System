@@ -45,7 +45,9 @@ import { UsersAdmin } from "../site/components/UsersAdmin";
 const MODELS: Record<Provider, string[]> = {
   gemini: ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro"],
   claude: ["claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5"],
-  groq: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it"],
+  // I modelli Llama non sono più nel piano gratuito di Groq dal 16/08/2026; questi sono i
+  // sostituti indicati da Groq e usano gli strumenti (console.groq.com/docs/deprecations).
+  groq: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
   // Modelli ":free" con supporto ai tool. Il catalogo gratuito di OpenRouter ruota:
   // se uno sparisce, cambialo qui o metti un altro id ":free" tool-capable.
   // Verificati il 2026-11-10 con una vera chiamata a tool (i tre di prima — Llama 3.3,
@@ -381,7 +383,7 @@ export function SettingsModal() {
                 className="settings-input"
               >
                 <option value="gemini" className="bg-ink-800">Gemini — Google (piano gratuito)</option>
-                <option value="groq" className="bg-ink-800">Groq — Llama 3.3 70B (piano gratuito)</option>
+                <option value="groq" className="bg-ink-800">Groq — GPT-OSS 120B (piano gratuito)</option>
                 <option value="openrouter" className="bg-ink-800">OpenRouter — modelli :free (piano gratuito)</option>
                 <option value="openai" className="bg-ink-800">ChatGPT — OpenAI (a pagamento)</option>
                 <option value="claude" className="bg-ink-800">Claude — Anthropic (a pagamento)</option>

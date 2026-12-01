@@ -255,7 +255,7 @@ documenti di analisi.
 ### 9a. Groq (Llama 3.3 70B, free tier)
 
 **Cosa fa.** Gli agenti possono ora usare **Groq** come motore AI alternativo a Gemini,
-con il modello `llama-3.3-70b-versatile` (o `llama-3.1-8b-instant` / `gemma2-9b-it`).
+con il modello `openai/gpt-oss-120b` (o `openai/gpt-oss-20b` / `qwen/qwen3.8-27b`; i Llama non sono più gratuiti su Groq dal 16/08/2026).
 Groq è OpenAI-compatible e ha un free tier generoso.
 
 **Come si usa.**
