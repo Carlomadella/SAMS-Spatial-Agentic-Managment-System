@@ -1,43 +1,6 @@
-# Regole per l'agente — SAMS
+# AGENTS.md — SAMS
 
-> **File ibrido:** core generico (utile quasi ovunque) + scheda progetto SAMS in fondo.
-> Per un altro repo: conserva il core e sostituisci solo la scheda.
-
-## Core generico
-
-### Prima di scrivere codice
-- Attiva il progetto in Serena con `activate_project` sulla root del repo indicato nella scheda progetto.
-- Esplora con i tool di Serena (`find_symbol`, `find_referencing_symbols`, `get_symbols_overview`) prima di leggere file interi.
-- Per ogni API di una libreria esterna consulta Context7 prima di scrivere: non fidarti della memoria.
-- Non inventare comandi, schema, tabelle o colonne: leggi config, schema e codice esistenti.
-- Se il progetto usa un database, usa le credenziali in sola lettura per ispezionare; non modificare dati durante l'esplorazione.
-
-### Mentre scrivi
-- Modifiche chirurgiche: tocca solo quello che serve al compito.
-- Codice non ovvio: commento breve, scritto come lo scriverebbe una persona; non commentare ogni riga.
-- Per rinominare o spostare simboli/componenti/route usa i tool di refactoring del progetto (Serena dove disponibile), non cerca-e-sostituisci.
-- Correggi subito gli errori LSP/TS/ESLint che compaiono dopo una scrittura, prima di andare avanti.
-- Niente fallback silenziosi: se una precondizione manca (config, DB, servizio, token), lancia un errore chiaro.
-- Non introdurre dipendenze nuove senza necessità; se le introduci, spiega perché e verifica bundle/impatti.
-- Se tocco rendering o performance, evita rigenerazioni inutili e verifica con build o misura.
-
-### Web e prestazioni
-- Se il progetto ha una UI web: controlla console e richieste di rete prima di dire che funziona; verifica accessibilità e HTML semantico dove applicabile; SEO/title/meta solo se rilevante.
-- Se il progetto ha 3D/WebGL: controlla console, caricamento e prestazioni; proteggi frame rate/memoria.
-- Dopo modifiche al frontend, esegui il build e, se rilevante, l'avvio locale e una verifica manuale.
-- Usa audit performance/SEO (es. Lighthouse) dove il progetto lo richiede.
-
-### Sicurezza
-- Mai scrivere chiavi, password, token o dati personali in codice, log, commit o messaggi.
-- I segreti stanno negli env file del progetto, esclusi da git; usa i `.env.example` per le placeholder.
-- Tieni i segreti dal lato sicuro: il browser non deve parlare direttamente con servizi di provisioning.
-- Conferma con l'utente prima di operazioni distruttive o pubbliche (delete, force push, PR/pubblicazione).
-
-### Fine di ogni compito
-- Esegui i controlli pertinenti: typecheck, lint, test, build; e2e se tocchi flussi UI critici.
-- Avvia server/preview e verifica a mano il percorso modificato.
-- Proponi un messaggio di commit già pronto e ricorda all'utente di fare commit/push su GitHub.
-- Se tocchi configurazione/provisioning, leggi le procedure del progetto prima di comandi invasivi.
+> **Repo-specifico.** Il core generico è in `C:\HermesLab\AGENTS-GENERICO.md`: leggilo e rispettalo all'inizio di ogni sessione. Questo file contiene solo la scheda progetto SAMS; non duplicare le regole generali. Se il core cambia, questo file non va aggiornato per ripeterlo: il puntatore basta.
 
 ## Scheda progetto — SAMS
 
