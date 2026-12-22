@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShieldQuestion } from "lucide-react";
 import { useStore } from "../store/useStore";
 import { backendEnabled } from "../lib/backend";
@@ -37,6 +37,12 @@ export function PermissionPrompt({ agentId }: { agentId: string }) {
   const viewerRole = useStore((s) => s.viewerRole);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Il riquadro sta in fondo alla scheda: il badge della barra lo porta in vista.
+  const reqId = req?.id;
+  useEffect(() => {
+    if (reqId) boxRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [reqId]);
   if (!req) return null;
   const answer = (d: PermDecision) => {
     setBusy(true);
@@ -46,7 +52,7 @@ export function PermissionPrompt({ agentId }: { agentId: string }) {
       .finally(() => setBusy(false));
   };
   return (
-    <div className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/5 p-2.5" data-testid="permission-prompt">
+    <div ref={boxRef} className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/5 p-2.5" data-testid="permission-prompt">
       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-200">
         <ShieldQuestion size={13} /> {req.agentName} chiede il permesso: {req.groupLabel}
       </div>
