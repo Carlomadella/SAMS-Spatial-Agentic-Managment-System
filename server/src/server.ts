@@ -1851,7 +1851,7 @@ app.post("/api/permissions/:agentId", requireRole("editor"), async (req: Request
 app.post("/api/permissions/:agentId/answer", requireRole("editor"), async (req: Request, res: Response) => {
   const agentId = String(req.params.agentId ?? "");
   const { decision, actor, requestId } = (req.body ?? {}) as { decision?: unknown; actor?: unknown; requestId?: unknown };
-  if (decision !== "once" && decision !== "always" && decision !== "deny") {
+  if (decision !== "once" && decision !== "always" && decision !== "task" && decision !== "deny") {
     res.status(400).json({ error: "Decisione non valida" });
     return;
   }

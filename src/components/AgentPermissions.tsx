@@ -52,8 +52,16 @@ export function PermissionPrompt({ agentId }: { agentId: string }) {
       </div>
       <p className="mt-1 break-all font-mono text-[11px] text-slate-300">{req.detail}</p>
       {canAssign(viewerRole) ? (
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
           <button disabled={busy} onClick={() => answer("once")} className="btn btn-primary text-[11px]">Approva una volta</button>
+          <button
+            disabled={busy}
+            onClick={() => answer("task")}
+            className="btn text-[11px]"
+            title="Vale solo per questo task, anche fuori dai percorsi. I file della CI chiedono sempre."
+          >
+            Approva per questo task
+          </button>
           <button
             disabled={busy}
             onClick={() => answer("always")}
