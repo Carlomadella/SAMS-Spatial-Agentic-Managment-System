@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Settings } from "./config";
-import { buildToolSpecs, makeBranch, recordPartial, slugify, str, toGeminiDecls, toGroqTools, truncate } from "./agentTools";
+import { answerShape, answerStepSpecs, buildToolSpecs, makeBranch, MAX_STEPS, recordPartial, slugify, str, toGeminiDecls, toGroqTools, truncate } from "./agentTools";
+import { defaultPermissions, filterOffTools, PERM_GROUPS } from "./permissions";
 
 const baseSettings = { baseBranch: "main" } as Settings;
 
@@ -66,9 +67,9 @@ describe("buildToolSpecs gating", () => {
     expect(names).not.toContain("gh_read_file");
   });
 
-  it("always includes the universal tools (memory/plan/web/relay/done)", () => {
+  it("always includes the universal tools (memory/plan/web/relay/colleghi/done)", () => {
     const names = buildToolSpecs(baseSettings, { repoEnabled: false, notionEnabled: false }).map((t) => t.name);
-    expect(names).toEqual(["remember", "recall", "announce_plan", "web_fetch", "relay_task", "done"]);
+    expect(names).toEqual(["remember", "recall", "announce_plan", "web_fetch", "relay_task", "ask_agent", "done"]);
   });
 
   it("includes mcp_call only when MCP servers are configured, listing them", () => {
@@ -119,5 +120,32 @@ describe("recordPartial", () => {
     const ctx = { doneSummary: "" };
     recordPartial(ctx, "<tool_call>\n<function=done>\n<parameter=summary>\n## Revisione\nDue errori.\n</parameter>\n</function>\n</tool_call>");
     expect(ctx.doneSummary).toBe("Risultato parziale (passi esauriti): ## Revisione\nDue errori.");
+  });
+});
+
+// «Domanda a un collega» (01/12): lo strumento e il modo risposta del collega.
+describe("ask_agent e modo risposta", () => {
+  const all = () => buildToolSpecs({ baseBranch: "main", notionPageId: "x" } as Settings, { repoEnabled: true, notionEnabled: true, mcpEnabled: true });
+
+  it("ask_agent è tra gli strumenti e sparisce se «Chiedere ai colleghi» è spento", () => {
+    expect(all().map((t) => t.name)).toContain("ask_agent");
+    const off = { ...defaultPermissions(), colleagues: "off" as const };
+    expect(filterOffTools(all(), off).map((t) => t.name)).not.toContain("ask_agent");
+  });
+
+  it("in modo risposta restano solo gli strumenti di lettura e done", () => {
+    const names = answerStepSpecs(all()).map((t) => t.name).sort();
+    const read = PERM_GROUPS.find((g) => g.id === "read")!.tools;
+    expect(names).toEqual([...read, "done"].sort());
+  });
+
+  it("answerShape: con body.answer pochi passi e solo lettura, senza tutto come prima", () => {
+    const onAnswer = () => {};
+    const ans = answerShape({ agentId: "d", title: "t", answer: { from: "a", question: "q", maxSteps: 4, onAnswer } }, all());
+    expect(ans.maxSteps).toBe(4);
+    expect(ans.answerMode).toBe(true);
+    expect(ans.specs.map((t) => t.name)).not.toContain("gh_write_files");
+    const normal = answerShape({ agentId: "d", title: "t" }, all());
+    expect(normal).toEqual({ specs: all(), maxSteps: MAX_STEPS, answerMode: false });
   });
 });

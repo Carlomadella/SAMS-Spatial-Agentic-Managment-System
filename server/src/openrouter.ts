@@ -5,7 +5,7 @@ import { noteRequest } from "./usageLive";
 import { parseTextToolCalls, stripTextToolCalls } from "./textToolCalls";
 import { getSettings } from "./config";
 import { effectiveSettings } from "./github";
-import { composeSystem, loadProjectGuide } from "./agent";
+import { composeAnswerSystem, composeSystem, loadProjectGuide } from "./agent";
 import { notionConfigured } from "./notion";
 import { parseMcpServers } from "./mcp";
 import { llmTimeoutMs, retryMessage, type RetryReason } from "./llmTimeout";
@@ -14,7 +14,7 @@ import { isQuotaExhausted, noteEngineExhausted, noteEngineSuccess } from "./engi
 import type { AssignBody, WireEvent } from "./types";
 import {
   concludeWithAnswer,
-  MAX_STEPS,
+  answerShape,
   finalStepSpecs,
   CLOSING_PROMPT,
   recordPartial,
@@ -201,7 +201,10 @@ export async function runOpenrouterTask(body: AssignBody, emit: (e: WireEvent) =
   // Permessi (idea 2): i gruppi spenti non vengono nemmeno offerti all'agente.
   const perms = await permissionsForTask(agentId);
   const writeScope = await writeScopeForTask(agentId);
-  const specs = filterOffTools(buildToolSpecs(s, { repoEnabled, notionEnabled, mcpEnabled }), perms);
+  // Risposta a un collega (01/12): solo lettura e pochi passi, niente PR alla fine.
+  const shape = answerShape(body, filterOffTools(buildToolSpecs(s, { repoEnabled, notionEnabled, mcpEnabled }), perms));
+  const specs = shape.specs;
+  const maxSteps = shape.maxSteps;
   const tools = toGroqTools(specs);
   // ultimo passo: solo gli strumenti che lasciano un risultato o chiudono il task
   const finalTools = toGroqTools(finalStepSpecs(specs));
@@ -211,24 +214,26 @@ export async function runOpenrouterTask(body: AssignBody, emit: (e: WireEvent) =
     guide = await loadProjectGuide(s.baseBranch);
     if (guide) emit({ agentId, agentName, level: "INFO", message: "Linee guida del progetto caricate" });
   }
-  const system = composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide, writeScope });
+  const system = body.answer
+    ? composeAnswerSystem({ agentName, askerName: body.answer.from, instructions })
+    : composeSystem({ agentName, notionEnabled, repoEnabled, relayEnabled: groupOffered(perms, "relay"), instructions, guide, writeScope, colleaguesEnabled: groupOffered(perms, "colleagues") });
 
   const ctx: ToolContext = {
     s, agentId, agentName, title, branch, requireApproval, emit,
     wroteFiles: false, notionWrote: false, branchReady: false,
-    doneSummary: "", finished: false, progress: PROGRESS_START, stagedFiles: [], perms, writeScope,
+    doneSummary: "", finished: false, progress: PROGRESS_START, stagedFiles: [], perms, writeScope, answerMode: shape.answerMode,
   };
   let totalTokens = 0;
 
   const messages: OpenRouterMessage[] = [{ role: "user", content: firstUserMessage(title, body.extraContext) }];
 
   let truncated = true; // cleared on a natural stop (done / no more tool calls)
-  for (let step = 0; step < MAX_STEPS; step++) {
+  for (let step = 0; step < maxSteps; step++) {
     // turni rimasti dopo questo: agli ultimi i risultati degli strumenti avvisano di concludere
-    ctx.stepsLeft = MAX_STEPS - step - 1;
+    ctx.stepsLeft = maxSteps - step - 1;
     const resp = await openrouterChat(
       messages,
-      step === MAX_STEPS - 1 ? finalTools : tools,
+      step === maxSteps - 1 ? finalTools : tools,
       system,
       (n, waitMs, why) =>
         emit({ agentId, agentName, level: "WARN", message: retryMessage("OpenRouter", why, n, waitMs, llmTimeoutMs()) }),
@@ -270,7 +275,7 @@ export async function runOpenrouterTask(body: AssignBody, emit: (e: WireEvent) =
   }
 
   if (truncated) {
-    emit({ agentId, agentName, level: "WARN", message: `Task interrotto: raggiunto il limite di ${MAX_STEPS} passi senza chiamare done` });
+    emit({ agentId, agentName, level: "WARN", message: `Task interrotto: raggiunto il limite di ${maxSteps} passi senza chiamare done` });
     // turno di chiusura senza strumenti: il testo diventa il risultato parziale del task
     messages.push({ role: "user", content: CLOSING_PROMPT });
     try {
@@ -283,5 +288,9 @@ export async function runOpenrouterTask(body: AssignBody, emit: (e: WireEvent) =
     }
   }
 
+  if (body.answer) {
+    body.answer.onAnswer(ctx.doneSummary);
+    return;
+  }
   await finalizeTask(ctx, { totalTokens, repoEnabled, notionEnabled, prProviderLabel: `OpenRouter · ${openrouterModel()}` });
 }

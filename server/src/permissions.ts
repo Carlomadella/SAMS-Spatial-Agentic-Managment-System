@@ -13,11 +13,11 @@
 import { randomUUID } from "node:crypto";
 import type { SqlDriver, SqlRunner } from "./sql";
 
-export type PermGroup = "read" | "write" | "comment" | "merge" | "workflow" | "web" | "notion" | "mcp" | "relay";
+export type PermGroup = "read" | "write" | "comment" | "merge" | "workflow" | "web" | "notion" | "mcp" | "relay" | "colleagues";
 export type PermMode = "allow" | "ask" | "off";
 export type Permissions = Record<PermGroup, PermMode>;
 
-export const PERM_GROUPS: ReadonlyArray<{ id: PermGroup; label: string; tools: readonly string[] }> = [
+export const PERM_GROUPS: ReadonlyArray<{ id: PermGroup; label: string; tools: readonly string[]; defaultMode?: PermMode }> = [
   {
     id: "read",
     label: "Leggere (file, PR, issue, CI)",
@@ -31,6 +31,9 @@ export const PERM_GROUPS: ReadonlyArray<{ id: PermGroup; label: string; tools: r
   { id: "notion", label: "Notion", tools: ["notion_read", "notion_write", "notion_create_page", "notion_replace_page", "notion_add_row", "notion_update_row"] },
   { id: "mcp", label: "Strumenti esterni (MCP)", tools: ["mcp_call"] },
   { id: "relay", label: "Passare il lavoro ad altri agenti", tools: ["relay_task"] },
+  // Doc «Agenti che si parlano» 01/12, D3 = b: tra compagni di Squadra è consentito di
+  // partenza (anche per gli agenti già esistenti), ma si può spegnere come gli altri.
+  { id: "colleagues", label: "Chiedere ai colleghi", tools: ["ask_agent"], defaultMode: "allow" },
 ];
 
 /** Il vecchio gruppo «PR, issue e merge» (fino al 28/11): una scelta salvata lì vale per questi. */
@@ -47,7 +50,7 @@ export function isPermMode(v: unknown): v is PermMode {
 }
 
 export function defaultPermissions(): Permissions {
-  return Object.fromEntries(PERM_GROUPS.map((g) => [g.id, DEFAULT_MODE])) as Permissions;
+  return Object.fromEntries(PERM_GROUPS.map((g) => [g.id, g.defaultMode ?? DEFAULT_MODE])) as Permissions;
 }
 
 /** Gruppo di uno strumento, o null per quelli interni (sempre consentiti). */
