@@ -13,7 +13,7 @@ import { loadSettingRows, openDb, saveSettingRows } from "./db";
 // Tutte le variabili che config.ts guarda: vuote = "non impostate", e dotenv (che non
 // sovrascrive) non porta dentro quelle del server/.env di chi lancia i test.
 const SETTINGS_ENV = [
-  "SAMS_PROVIDER", "SAMS_MODEL", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY",
+  "SAMS_PROVIDER", "SAMS_MODEL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GITHUB_REPO", "GITHUB_BASE_BRANCH", "GITHUB_WEBHOOK_SECRET",
   "SAMS_MCP_SERVERS", "SAMS_AGENT_ID", "SAMS_ENVIRONMENT_ID", "NOTION_TOKEN", "NOTION_PAGE_ID", "SAMS_TOKEN",
   "SAMS_EDITOR_TOKEN", "SAMS_READONLY_TOKEN", "SAMS_OPEN_PRS", "SAMS_REQUIRE_APPROVAL", "SAMS_EPHEMERAL_DISK",

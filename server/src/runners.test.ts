@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { runGeminiTask } from "./agent";
-import { runGroqTask } from "./groq";
 import { runOpenaiTask } from "./openai";
 import { runOpenrouterTask } from "./openrouter";
 import { answerRunnerFor, stripServerOnly, taskRunnerFor } from "./runners";
@@ -9,7 +8,7 @@ import { runTask } from "./sessions";
 describe("runner per provider", () => {
   it("il task normale usa il ciclo del provider, Managed Agents per il resto", () => {
     expect(taskRunnerFor("gemini")).toBe(runGeminiTask);
-    expect(taskRunnerFor("groq")).toBe(runGroqTask);
+    expect(taskRunnerFor("groq")).toBe(runTask); // Groq tolto il 01/12: ora è un provider sconosciuto
     expect(taskRunnerFor("openrouter")).toBe(runOpenrouterTask);
     expect(taskRunnerFor("openai")).toBe(runOpenaiTask);
     expect(taskRunnerFor("claude")).toBe(runTask);

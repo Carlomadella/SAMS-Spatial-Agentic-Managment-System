@@ -79,13 +79,12 @@ export interface RemoteUpdate {
   worldsim?: { agents: { id: string; x: number; z: number; tx: number | null; tz: number | null; energy?: number; hunger?: number }[]; ts: number };
 }
 
-export type Provider = "gemini" | "claude" | "groq" | "openrouter" | "openai";
+export type Provider = "gemini" | "claude" | "openrouter" | "openai";
 
 export interface RuntimeStatus {
   provider: Provider;
   hasGeminiKey: boolean;
   hasAnthropicKey: boolean;
-  hasGroqKey: boolean;
   hasOpenrouterKey: boolean;
   hasOpenaiKey: boolean;
   hasGithubToken: boolean;
@@ -121,7 +120,6 @@ export interface SettingsInput {
   provider?: Provider;
   geminiApiKey?: string;
   anthropicApiKey?: string;
-  groqApiKey?: string;
   openrouterApiKey?: string;
   openaiApiKey?: string;
   githubToken?: string;

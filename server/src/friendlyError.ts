@@ -15,7 +15,7 @@ export interface FriendlyError {
 const DETAIL_LIMIT = 2000;
 const UNKNOWN_LIMIT = 240;
 
-const PROVIDER = /^(OpenRouter|Gemini|Groq|OpenAI|Claude|Anthropic)\b/i;
+const PROVIDER = /^(OpenRouter|Gemini|OpenAI|Claude|Anthropic)\b/i;
 const QUOTA = /per-day|per day|daily|quota|RESOURCE_EXHAUSTED|credits/i;
 
 function providerName(raw: string): string {
@@ -26,7 +26,7 @@ function providerName(raw: string): string {
 }
 
 function statusOf(raw: string): number | null {
-  const m = raw.match(/^\s*(?:OpenRouter|Gemini|Groq|OpenAI|Claude|Anthropic|GitHub)\s*:?\s*(\d{3})\b/i);
+  const m = raw.match(/^\s*(?:OpenRouter|Gemini|OpenAI|Claude|Anthropic|GitHub)\s*:?\s*(\d{3})\b/i);
   return m ? Number(m[1]) : null;
 }
 
@@ -48,7 +48,7 @@ export function friendlyError(raw: string): FriendlyError {
     if (/nessuna risposta in \d+ s|timeout|timed out/i.test(text))
       return known(`${who} non ha risposto in tempo, anche dopo i tentativi. Riprova tra poco; se succede spesso, scegli un modello più veloce in ⚙ Motore AI.`);
     if (status === 429 && QUOTA.test(text))
-      return known(`Le quote gratuite di ${who} sono finite per oggi. Riprova più tardi o aggiungi una chiave di riserva (Gemini, Groq) in ⚙ Motore AI.`);
+      return known(`Le quote gratuite di ${who} sono finite per oggi. Riprova più tardi o aggiungi una chiave di riserva (Gemini) in ⚙ Motore AI.`);
     if (status === 429) return known(`${who} è occupato e ha rifiutato la richiesta anche dopo i tentativi. Riprova tra qualche minuto.`);
     if (status === 401 || status === 403) return known(`${who} ha rifiutato la chiave: controlla la chiave in ⚙ Motore AI.`);
     if (status !== null && status >= 500) return known(`${who} non risponde (errore del servizio). Riprova più tardi.`);

@@ -252,6 +252,8 @@ documenti di analisi.
 
 ## 9. 🔀 Provider Groq + gh_create_issue + CI — *questo giro*
 
+> **01/12/2026: il provider Groq è stato tolto da SAMS** (accesso alla console Groq impossibile). Questa sezione resta come storico.
+
 ### 9a. Groq (Llama 3.3 70B, free tier)
 
 **Cosa fa.** Gli agenti possono ora usare **Groq** come motore AI alternativo a Gemini,

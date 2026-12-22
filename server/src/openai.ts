@@ -27,7 +27,7 @@ import {
 } from "./agentTools";
 
 // OpenAI (ChatGPT) espone l'endpoint /chat/completions su cui sono modellati anche
-// Groq e OpenRouter, quindi riusiamo lo stesso formato di messaggi/tool. Serve una
+// OpenRouter, quindi riusiamo lo stesso formato di messaggi/tool. Serve una
 // chiave `sk-…` da platform.openai.com; a differenza dei provider ":free" i modelli
 // GPT sono a consumo, perciò il default punta al più economico con tool calling.
 const OPENAI_API = "https://api.openai.com/v1/chat/completions";

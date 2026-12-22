@@ -89,7 +89,6 @@ the app (the only terminal command is a single `npm start`).
 
 - **Pick a provider** (⚙ Runtime settings):
   - **Gemini** (Google, free tier) — default; free key at <https://aistudio.google.com/apikey>.
-  - **Groq** (Llama 3.3 70B, free) — free key at <https://console.groq.com>.
   - **OpenRouter** (`:free` tool-capable models, free) — free key at <https://openrouter.ai/keys>.
   - **Claude** (Anthropic, paid) — needs API credits; click *Provisiona agenti*.
 - **What an agent does with a task** — mounts your GitHub repo, works in a sandbox, creates a branch, commits, and (optionally) opens a **pull request** — with status/progress/logs streamed live into the scene.

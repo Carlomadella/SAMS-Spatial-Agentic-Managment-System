@@ -35,9 +35,9 @@ This repo ships a [`render.yaml`](../render.yaml) Blueprint.
    pick in `SAMS_PROVIDER`), `SAMS_PUBLIC_URL` (the service's `https://…onrender.com`
    address, used in reset/verification links), and `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`
    so every user works on their own GitHub (see [Sign in with GitHub](#sign-in-with-github)).
-   Recommended: also set `GEMINI_API_KEY` (or `GROQ_API_KEY`). The `:free` OpenRouter models
+   Recommended: also set `GEMINI_API_KEY`. The `:free` OpenRouter models
    have a small daily quota; with a second key the same request moves on to that provider
-   instead of stopping the agent (`SAMS_PROVIDER_FALLBACK`, default `openrouter,gemini,groq`).
+   instead of stopping the agent (`SAMS_PROVIDER_FALLBACK`, default `openrouter,gemini`).
 4. **Open the app and register right away.** The first account becomes the owner, and
    from that moment roles are enforced (see [Roles](#roles-and-access)).
 
@@ -87,10 +87,10 @@ Any other Docker host (Railway, Koyeb, a VPS…) works the same way: build the
 
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
-| `SAMS_PROVIDER` | no | `gemini` (`openrouter` in the Render Blueprint) | `gemini` (free) · `groq` (free) · `openrouter` (free) · `openai` (paid) · `claude` (paid) |
-| `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | ≥1 | — | key for the chosen provider |
+| `SAMS_PROVIDER` | no | `gemini` (`openrouter` in the Render Blueprint) | `gemini` (free) · `openrouter` (free) · `openai` (paid) · `claude` (paid) |
+| `GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | ≥1 | — | key for the chosen provider |
 | `SAMS_MODEL` | no | `gemini-2.5-flash` | model id for the provider (OpenRouter: a `:free` tool-capable id, e.g. `nvidia/nemotron-3-ultra-550b-a55b:free`) |
-| `SAMS_PROVIDER_FALLBACK` | no | `openrouter,gemini,groq` | with `SAMS_PROVIDER=openrouter`: when OpenRouter runs out of daily quota, rejects the key or is down, the same request moves to the next provider in this list that has a key (`gemini`, `groq`, `openai`) |
+| `SAMS_PROVIDER_FALLBACK` | no | `openrouter,gemini` | with `SAMS_PROVIDER=openrouter`: when OpenRouter runs out of daily quota, rejects the key or is down, the same request moves to the next provider in this list that has a key (`gemini`, `openai`) |
 | `SAMS_LLM_TIMEOUT_MS` | no | `180000` | longest wait for a single model reply, in ms (minimum `1000`); large free models can need the full 3 minutes |
 | `SAMS_MAX_STEPS` | no | `24` | turns of the agent loop per task, `4`–`60`; out-of-range values fall back to `24` |
 | `SAMS_AGENT_ID` / `SAMS_ENVIRONMENT_ID` | with `claude` Managed Agents | — | filled in by `npm run setup` (in `server/`); only used by the `claude` provider |

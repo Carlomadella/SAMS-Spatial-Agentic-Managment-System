@@ -1,7 +1,7 @@
 // Fallback tra provider per le chiamate ai modelli.
 //
 // Collaudo 2026-11-17: esaurita la quota giornaliera dei modelli :free di OpenRouter
-// (429 "free-models-per-day") ogni task falliva. OpenRouter, Gemini, Groq e OpenAI
+// (429 "free-models-per-day") ogni task falliva. OpenRouter, Gemini e OpenAI
 // espongono la stessa API "chat completions" compatibile OpenAI, quindi la *stessa*
 // richiesta (messaggi + tool) può passare al provider successivo senza che l'agente
 // perda il filo del suo task.
@@ -14,11 +14,11 @@
 import type { Settings } from "./config";
 import { isRetryableError, openrouterHeaders } from "./openrouter";
 
-export type ProviderId = "openrouter" | "gemini" | "groq" | "openai";
-const KNOWN: readonly ProviderId[] = ["openrouter", "gemini", "groq", "openai"];
-const DEFAULT_ORDER: ProviderId[] = ["openrouter", "gemini", "groq"];
+export type ProviderId = "openrouter" | "gemini" | "openai";
+const KNOWN: readonly ProviderId[] = ["openrouter", "gemini", "openai"];
+const DEFAULT_ORDER: ProviderId[] = ["openrouter", "gemini"];
 
-/** Ordine della catena, da `SAMS_PROVIDER_FALLBACK` (es. "openrouter,gemini,groq"). */
+/** Ordine della catena, da `SAMS_PROVIDER_FALLBACK` (es. "openrouter,gemini"). */
 export function fallbackOrder(env: NodeJS.ProcessEnv = process.env): ProviderId[] {
   const raw = env.SAMS_PROVIDER_FALLBACK?.trim();
   if (!raw) return [...DEFAULT_ORDER];
@@ -47,8 +47,6 @@ const SPECS: Record<ProviderId, { label: string; url: string; model: string; key
     model: "gemini-2.5-flash",
     key: (s) => s.geminiApiKey,
   },
-  // Stesso default di groq.ts (llama-3.3-70b-versatile non è più gratuito dal 16/08/2026).
-  groq: { label: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-120b", key: (s) => s.groqApiKey },
   openai: { label: "OpenAI", url: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini", key: (s) => s.openaiApiKey },
 };
 

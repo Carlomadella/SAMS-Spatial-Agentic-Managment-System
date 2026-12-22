@@ -42,26 +42,30 @@ const run = (endpoints: CompatEndpoint[], extra: Partial<Parameters<typeof chatW
 describe("fallbackMessage", () => {
   it("dice da dove a dove e perché, senza dettagli sensibili", () => {
     expect(fallbackMessage("OpenRouter", "Gemini", "quota")).toBe("OpenRouter: quota esaurita → passo a Gemini");
-    expect(fallbackMessage("Gemini", "Groq", "auth")).toContain("chiave rifiutata");
+    expect(fallbackMessage("Gemini", "OpenAI", "auth")).toContain("chiave rifiutata");
   });
 });
 
 describe("fallbackOrder", () => {
-  it("di default: openrouter, gemini, groq", () => {
-    expect(fallbackOrder({})).toEqual(["openrouter", "gemini", "groq"]);
+  it("di default: openrouter, gemini (Groq tolto il 01/12)", () => {
+    expect(fallbackOrder({})).toEqual(["openrouter", "gemini"]);
+  });
+
+  it("groq non è più un provider: se resta nella variabile si ignora", () => {
+    expect(fallbackOrder({ SAMS_PROVIDER_FALLBACK: "openrouter,groq,gemini" })).toEqual(["openrouter", "gemini"]);
   });
 
   it("si configura con SAMS_PROVIDER_FALLBACK, ignorando nomi sconosciuti e doppioni", () => {
-    expect(fallbackOrder({ SAMS_PROVIDER_FALLBACK: " groq, pippo,openrouter,groq " })).toEqual(["groq", "openrouter"]);
+    expect(fallbackOrder({ SAMS_PROVIDER_FALLBACK: " openai, pippo,openrouter,openai " })).toEqual(["openai", "openrouter"]);
   });
 });
 
 describe("buildEndpoints", () => {
-  const s = { openrouterApiKey: "or", geminiApiKey: "", groqApiKey: "gq", openaiApiKey: "" } as Settings;
+  const s = { openrouterApiKey: "or", geminiApiKey: "", openaiApiKey: "oa" } as Settings;
 
   it("mette per primo il provider attivo e salta quelli senza chiave", () => {
-    const eps = buildEndpoints(s, "openrouter", "vendor/m:free", ["groq", "gemini", "openrouter"]);
-    expect(eps.map((e) => e.id)).toEqual(["openrouter", "groq"]);
+    const eps = buildEndpoints(s, "openrouter", "vendor/m:free", ["openai", "gemini", "openrouter"]);
+    expect(eps.map((e) => e.id)).toEqual(["openrouter", "openai"]);
     expect(eps[0]!.model).toBe("vendor/m:free");
   });
 
@@ -88,12 +92,12 @@ describe("chatWithFallback", () => {
   it("5xx: riprova sullo stesso provider, poi passa al successivo", async () => {
     const calls = routeFetch({
       openrouter: [() => status(503), () => status(502), () => status(500)],
-      groq: [() => ok("da groq")],
+      openai: [() => ok("da openai")],
     });
     const onRetry = vi.fn();
-    const res = await run([ep("openrouter"), ep("groq")], { onRetry });
-    expect(res.endpoint.id).toBe("groq");
-    expect(calls).toEqual(["openrouter", "openrouter", "openrouter", "groq"]);
+    const res = await run([ep("openrouter"), ep("openai")], { onRetry });
+    expect(res.endpoint.id).toBe("openai");
+    expect(calls).toEqual(["openrouter", "openrouter", "openrouter", "openai"]);
     expect(onRetry).toHaveBeenCalledTimes(2);
   });
 
@@ -151,16 +155,16 @@ describe("chatWithFallback", () => {
   });
 
   it("chiave rifiutata (401/403): passa al provider successivo senza riprovare", async () => {
-    const calls = routeFetch({ gemini: [() => status(401, "invalid key")], groq: [() => ok("ok")] });
+    const calls = routeFetch({ gemini: [() => status(401, "invalid key")], openai: [() => ok("ok")] });
     const onFallback = vi.fn();
-    const res = await run([ep("gemini"), ep("groq")], { onFallback });
-    expect(res.endpoint.id).toBe("groq");
-    expect(calls).toEqual(["gemini", "groq"]);
-    expect(onFallback).toHaveBeenCalledWith("gemini", "groq", "auth");
+    const res = await run([ep("gemini"), ep("openai")], { onFallback });
+    expect(res.endpoint.id).toBe("openai");
+    expect(calls).toEqual(["gemini", "openai"]);
+    expect(onFallback).toHaveBeenCalledWith("gemini", "openai", "auth");
   });
 
   it("se tutti falliscono, l'errore finale è quello dell'ultimo provider", async () => {
-    routeFetch({ openrouter: [() => status(429, "free-models-per-day")], groq: [() => status(503), () => status(503), () => status(503)] });
-    await expect(run([ep("openrouter"), ep("groq")])).rejects.toThrow(/groq 503/);
+    routeFetch({ openrouter: [() => status(429, "free-models-per-day")], openai: [() => status(503), () => status(503), () => status(503)] });
+    await expect(run([ep("openrouter"), ep("openai")])).rejects.toThrow(/openai 503/);
   });
 });

@@ -6,7 +6,7 @@ import { envBranches } from "./environments";
 import { loadSettingRows, saveSettingRows } from "./db";
 import { Mutex, type SqlDriver } from "./sql";
 
-export type Provider = "gemini" | "claude" | "groq" | "openrouter" | "openai";
+export type Provider = "gemini" | "claude" | "openrouter" | "openai";
 
 /**
  * Runtime settings. Defaults come from the environment (.env), but the SAMS UI
@@ -18,7 +18,6 @@ export interface Settings {
   // engine keys
   geminiApiKey: string;
   anthropicApiKey: string;
-  groqApiKey: string;
   openrouterApiKey: string;
   openaiApiKey: string;
   // github
@@ -61,7 +60,6 @@ const ENV_KEYS: ReadonlyArray<[string, keyof Settings]> = [
   ["SAMS_PROVIDER", "provider"],
   ["GEMINI_API_KEY", "geminiApiKey"],
   ["ANTHROPIC_API_KEY", "anthropicApiKey"],
-  ["GROQ_API_KEY", "groqApiKey"],
   ["OPENROUTER_API_KEY", "openrouterApiKey"],
   ["OPENAI_API_KEY", "openaiApiKey"],
   ["GITHUB_TOKEN", "githubToken"],
@@ -88,7 +86,6 @@ function defaults(env: NodeJS.ProcessEnv): Settings {
     provider: "gemini",
     geminiApiKey: "",
     anthropicApiKey: "",
-    groqApiKey: "",
     openrouterApiKey: "",
     openaiApiKey: "",
     githubToken: "",
@@ -141,7 +138,10 @@ function envOverrides(env: NodeJS.ProcessEnv): Partial<Settings> {
 export function resolveSettings(env: NodeJS.ProcessEnv, stored: Partial<Settings> | null): Settings {
   const { port: _ignored, ...fromFile } = stored ?? {};
   void _ignored;
-  return { ...defaults(env), ...fromFile, ...envOverrides(env) };
+  const s = { ...defaults(env), ...fromFile, ...envOverrides(env) };
+  // Un provider non più supportato (es. "groq", tolto il 01/12) torna al default.
+  if (!PROVIDERS.includes(s.provider)) s.provider = defaults(env).provider;
+  return s;
 }
 
 /**
@@ -212,7 +212,6 @@ export function settingsToPersist(
     provider: s.provider,
     geminiApiKey: s.geminiApiKey,
     anthropicApiKey: s.anthropicApiKey,
-    groqApiKey: s.groqApiKey,
     openrouterApiKey: s.openrouterApiKey,
     openaiApiKey: s.openaiApiKey,
     githubToken: s.githubToken,
@@ -272,7 +271,6 @@ export function scrubEnvCopies(
 export const SECRET_KEYS = [
   "geminiApiKey",
   "anthropicApiKey",
-  "groqApiKey",
   "openrouterApiKey",
   "openaiApiKey",
   "githubToken",
@@ -304,7 +302,8 @@ export const CHOICE_KEYS = [
 type SecretKey = (typeof SECRET_KEYS)[number];
 type ChoiceKey = (typeof CHOICE_KEYS)[number];
 
-const PROVIDERS: ReadonlyArray<Provider> = ["gemini", "claude", "groq", "openrouter", "openai"];
+// Groq tolto il 01/12 (accesso alla console impossibile): un "groq" rimasto salvato si ignora.
+const PROVIDERS: ReadonlyArray<Provider> = ["gemini", "claude", "openrouter", "openai"];
 
 /** La variabile d'ambiente che imposta un segreto (per i messaggi di errore della UI). */
 export function secretEnvName(key: SecretKey): string {
@@ -470,7 +469,6 @@ export type SettingsPatch = Partial<
     | "provider"
     | "geminiApiKey"
     | "anthropicApiKey"
-    | "groqApiKey"
     | "openrouterApiKey"
     | "openaiApiKey"
     | "githubToken"
@@ -516,7 +514,6 @@ export function setProvision(ids: { agentId: string; environmentId: string }): P
 export function isConfigured(): boolean {
   const s = getSettings();
   if (s.provider === "gemini") return s.geminiApiKey.length > 0;
-  if (s.provider === "groq") return s.groqApiKey.length > 0;
   if (s.provider === "openrouter") return s.openrouterApiKey.length > 0;
   if (s.provider === "openai") return s.openaiApiKey.length > 0;
   return s.anthropicApiKey.length > 0;
@@ -524,8 +521,8 @@ export function isConfigured(): boolean {
 
 export function isProvisioned(): boolean {
   const s = getSettings();
-  // Gemini, Groq and OpenRouter are self-hosted loops — no provisioning step.
-  if (s.provider === "gemini" || s.provider === "groq" || s.provider === "openrouter" || s.provider === "openai") return true;
+  // Gemini, OpenRouter e OpenAI sono cicli self-hosted: nessun provisioning.
+  if (s.provider === "gemini" || s.provider === "openrouter" || s.provider === "openai") return true;
   return s.agentId.length > 0 && s.environmentId.length > 0;
 }
 
@@ -549,7 +546,6 @@ export function publicStatus() {
     provider: s.provider,
     hasGeminiKey: s.geminiApiKey.length > 0,
     hasAnthropicKey: s.anthropicApiKey.length > 0,
-    hasGroqKey: s.groqApiKey.length > 0,
     hasOpenrouterKey: s.openrouterApiKey.length > 0,
     hasOpenaiKey: s.openaiApiKey.length > 0,
     hasGithubToken: s.githubToken.length > 0,
@@ -577,7 +573,6 @@ const UI_EDITABLE_KEYS: ReadonlyArray<keyof Settings> = [
   "provider",
   "geminiApiKey",
   "anthropicApiKey",
-  "groqApiKey",
   "openrouterApiKey",
   "openaiApiKey",
   "githubToken",
