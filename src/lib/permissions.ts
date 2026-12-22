@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { BASE, authHeaders, viewerName } from "./backend";
 
 export type PermMode = "allow" | "ask" | "off";
-export type PermDecision = "once" | "always" | "deny";
+export type PermDecision = "once" | "always" | "task" | "deny";
 
 export const MODE_LABEL: Record<PermMode, string> = { allow: "Consentito", ask: "Chiedi prima", off: "Spento" };
 
