@@ -488,3 +488,21 @@ describe("permissionGate — approvato per questo task", () => {
     await nuovo;
   });
 });
+
+describe("permissionGate — approvato per questo task, percorsi vietati", () => {
+  // Ruling (22/12): «task» copre i file fuori da «Solo in», ma non quelli vietati da «Mai»:
+  // un divieto esplicito dell'owner non lo supera una approvazione per un task.
+  it("con «task» un file vietato da «Mai» chiede ancora", async () => {
+    const scope = { allow: ["docs/"], deny: ["secret/"] };
+    const c = { ...ctx(defaultPermissions()), writeScope: scope };
+    const p = permissionGate("gh_write_file", { path: "README.md", content: "x" }, c);
+    await Promise.resolve();
+    answerPermission("a", pendingPermission("a")!.id, "task");
+    await p;
+    const vietato = permissionGate("gh_write_file", { path: "secret/a.md", content: "x" }, c);
+    await Promise.resolve();
+    expect(pendingPermission("a")).toMatchObject({ tool: "gh_write_file" });
+    answerPermission("a", pendingPermission("a")!.id, "deny");
+    expect(await vietato).toMatch(/non concesso/);
+  });
+});

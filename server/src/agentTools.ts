@@ -922,7 +922,8 @@ export async function permissionGate(name: string, args: Record<string, unknown>
   // Percorsi di scrittura (design 29/11): fuori da quelli permessi si chiede, anche con
   // «Scrivere» su Consentito; con le scritture in attesa di approvazione non si chiede due volte.
   const scope = group === "write" && mode !== "off" && !mustStage(ctx) ? currentScope(agentId, ctx.writeScope) : undefined;
-  const outside = scope && !ctx.taskWide ? outsideScope(pathsOfWrite(name, args), scope) : [];
+  // Con «task» cade la regola «Solo in»; restano i divieti «Mai» e i file ambigui (in dubbio si chiede).
+  const outside = scope ? outsideScope(pathsOfWrite(name, args), ctx.taskWide ? { ...scope, allow: [] } : scope) : [];
   if (outside.length) mode = "ask";
   if (mode === "allow") return null;
   const label = outside.length ? OUT_OF_SCOPE_LABEL : ciFiles ? WORKFLOW_FILES_LABEL : groupLabel(group);
