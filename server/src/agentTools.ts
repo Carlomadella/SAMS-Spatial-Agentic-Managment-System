@@ -585,6 +585,8 @@ export interface ToolContext {
   answerMode?: boolean;
   /** permessi per gruppo di strumenti (idea 2); assenti = nessun controllo (test, vecchi percorsi) */
   perms?: Permissions;
+  /** Approvato «per questo task»: vale solo per questo contesto (quindi solo per questo task). */
+  taskWide?: boolean;
   /** percorsi di scrittura dell'agente letti all'avvio (design 29/11); assenti = nessun limite */
   writeScope?: WriteScope;
   /** archivio del branch già scaricato per gh_search_code; si butta a ogni scrittura */
