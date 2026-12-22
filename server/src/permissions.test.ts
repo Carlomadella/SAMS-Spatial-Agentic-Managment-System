@@ -167,6 +167,13 @@ describe("permessi — richieste in attesa", () => {
     vi.advanceTimersByTime(1001);
     await expect(p).resolves.toBe("timeout");
   });
+
+  it("la risposta task sblocca l'agente come le altre, senza salvare nulla", async () => {
+    const p = askPermission(req());
+    expect(answerPermission("a", "r1", "task")?.group).toBe("read");
+    await expect(p).resolves.toBe("task");
+    expect(pendingPermission("a")).toBeNull();
+  });
 });
 
 const ctx = (perms: ToolContext["perms"]): ToolContext & { events: unknown[] } => {

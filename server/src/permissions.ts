@@ -154,7 +154,7 @@ export async function setPermission(db: SqlRunner, agentId: string, group: PermG
 
 // --- richieste in attesa ("Chiedi prima") -----------------------------------------
 
-export type PermDecision = "once" | "always" | "deny";
+export type PermDecision = "once" | "always" | "task" | "deny";
 export type PermOutcome = PermDecision | "cancel" | "timeout";
 
 export interface PermissionRequest {
