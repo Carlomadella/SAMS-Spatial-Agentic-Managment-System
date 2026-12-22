@@ -922,7 +922,7 @@ export async function permissionGate(name: string, args: Record<string, unknown>
   // Percorsi di scrittura (design 29/11): fuori da quelli permessi si chiede, anche con
   // «Scrivere» su Consentito; con le scritture in attesa di approvazione non si chiede due volte.
   const scope = group === "write" && mode !== "off" && !mustStage(ctx) ? currentScope(agentId, ctx.writeScope) : undefined;
-  const outside = scope ? outsideScope(pathsOfWrite(name, args), scope) : [];
+  const outside = scope && !ctx.taskWide ? outsideScope(pathsOfWrite(name, args), scope) : [];
   if (outside.length) mode = "ask";
   if (mode === "allow") return null;
   const label = outside.length ? OUT_OF_SCOPE_LABEL : ciFiles ? WORKFLOW_FILES_LABEL : groupLabel(group);
@@ -956,6 +956,13 @@ export async function permissionGate(name: string, args: Record<string, unknown>
   }
   if (outcome === "once") {
     emit({ agentId, agentName, level: "INFO", message: `Permesso «${label}» concesso una volta` });
+    return null;
+  }
+  if (outcome === "task") {
+    // solo la copia del task in corso: il database non cambia, e i file della CI restano esclusi
+    ctx.perms[group] = "allow";
+    ctx.taskWide = true;
+    emit({ agentId, agentName, level: "INFO", message: `Permesso «${label}» concesso per questo task` });
     return null;
   }
   const why = outcome === "timeout" ? "nessuno ha risposto in tempo" : "una persona l'ha negato";

@@ -444,3 +444,47 @@ describe("permissionGate", () => {
     endRun("a");
   });
 });
+
+// «Approva per questo task» (design 22/12): vale solo per il task in corso, anche fuori dai
+// percorsi, ma non per i file della CI e non sopravvive al contesto del task.
+describe("permissionGate — approvato per questo task", () => {
+  const scope = { allow: ["docs/"], deny: [] };
+  const withScope = (perms: ToolContext["perms"], writeScope: ToolContext["writeScope"]) => ({ ...ctx(perms), writeScope });
+
+  it("«task» copre le scritture successive dello stesso task, anche fuori dai percorsi", async () => {
+    const c = withScope(defaultPermissions(), scope);
+    const p = permissionGate("gh_write_file", { path: "README.md", content: "x" }, c);
+    await Promise.resolve();
+    answerPermission("a", pendingPermission("a")!.id, "task");
+    expect(await p).toBeNull();
+    expect(c.taskWide).toBe(true);
+    expect(await permissionGate("gh_write_file", { path: "src/x.ts", content: "y" }, c)).toBeNull();
+    expect(pendingPermission("a")).toBeNull();
+  });
+
+  it("«task» non copre i file della CI: chiedono ancora", async () => {
+    const c = withScope(defaultPermissions(), scope);
+    const p = permissionGate("gh_write_file", { path: "README.md", content: "x" }, c);
+    await Promise.resolve();
+    answerPermission("a", pendingPermission("a")!.id, "task");
+    await p;
+    const ci = permissionGate("gh_write_file", { path: ".github/workflows/ci.yml", content: "on: push" }, c);
+    await Promise.resolve();
+    expect(pendingPermission("a")).toMatchObject({ groupLabel: "File della CI (.github/workflows)" });
+    answerPermission("a", pendingPermission("a")!.id, "deny");
+    expect(await ci).toMatch(/non concesso/);
+  });
+
+  it("«task» non si salva: un contesto nuovo (altro task) torna a chiedere", async () => {
+    const c = withScope(defaultPermissions(), scope);
+    const p = permissionGate("gh_write_file", { path: "README.md", content: "x" }, c);
+    await Promise.resolve();
+    answerPermission("a", pendingPermission("a")!.id, "task");
+    await p;
+    const nuovo = permissionGate("gh_write_file", { path: "README.md", content: "x" }, withScope(defaultPermissions(), scope));
+    await Promise.resolve();
+    expect(pendingPermission("a")).toMatchObject({ tool: "gh_write_file" });
+    answerPermission("a", pendingPermission("a")!.id, "deny");
+    await nuovo;
+  });
+});
